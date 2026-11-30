@@ -2881,7 +2881,7 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
       }
     }
     requestPreparation(target, inspectFiles) {
-      return this.request("/prepare", "POST", { target, inspectFiles, profile: this.profile, includeSubagents: this.includeSubagents, retainHistory: this.profile === "resume" && this.retainHistory, cancelOtherSessions: true });
+      return this.request("/prepare", "POST", { target, inspectFiles, profile: this.profile, includeSubagents: this.includeSubagents, retainHistory: this.profile === "resume" && this.retainHistory, cancelOtherSessions: true, cancelSameSession: true });
     }
     async prepare() {
       if (this.busy) return;

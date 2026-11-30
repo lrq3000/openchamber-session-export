@@ -5951,7 +5951,7 @@ ID: ${label(session.id)}
 };
 
 // src/constants.ts
-var RELEASE_VERSION = "0.5.7";
+var RELEASE_VERSION = "0.5.8";
 
 // src/archive.ts
 var ArchiveWriter = class {
@@ -7330,6 +7330,10 @@ function createService(token2, source, options2 = {}) {
         if (input.includeSubagents !== void 0 && typeof input.includeSubagents !== "boolean") throw new Error("Invalid subagent inclusion option.");
         if (input.profile !== void 0 && !["complete", "resume"].includes(input.profile) || input.retainHistory !== void 0 && typeof input.retainHistory !== "boolean") throw new Error("Invalid export profile.");
         if (input.cancelOtherSessions !== void 0 && typeof input.cancelOtherSessions !== "boolean") throw new Error("Invalid running-export cancellation option.");
+        if (input.cancelSameSession !== void 0 && typeof input.cancelSameSession !== "boolean") throw new Error("Invalid same-session cancellation option.");
+        if (input.cancelSameSession === true) {
+          cancelRunning((candidate) => candidate.sessionID === target.sessionID);
+        }
         if (input.cancelOtherSessions === true) {
           cancelRunning((candidate) => candidate.sessionID !== target.sessionID);
         }

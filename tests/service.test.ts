@@ -162,6 +162,51 @@ test('a new preparation cancels a lost preparation from another session instead 
   } finally { release(); await new Promise<void>(resolve => server.close(() => resolve())); }
 });
 
+test('a new preparation replaces a lost same-session preparation after a reload', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => release = resolve);
+  let aborted = false, calls = 0;
+  const server = createService('fixture-secret', {
+    capture: async (target, options) => {
+      if (target.sessionID === 'ses_reload' && ++calls === 1) {
+        options?.signal?.addEventListener('abort', () => { aborted = true; release(); }, { once: true });
+        await gate;
+        options?.signal?.throwIfAborted();
+      }
+      return diskCapture(targetCapture(target));
+    },
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${(server.address() as any).port}`;
+  const headers = { Authorization: 'Bearer fixture-secret', 'Content-Type': 'application/json' };
+  const prepare = (cancelSameSession = false) => fetch(url + '/prepare', {
+    method: 'POST', headers,
+    body: JSON.stringify({ target: { ...capture().target, sessionID: 'ses_reload', directory: '/project' }, inspectFiles: false, cancelOtherSessions: true, cancelSameSession }),
+  });
+  try {
+    const stuckResponse = await prepare();
+    assert.equal(stuckResponse.status, 202);
+    const stuck = await stuckResponse.json() as any;
+    // The panel reloaded and stayed on this session, so it no longer has the
+    // job ID. The new preparation must replace its own abandoned work rather
+    // than be refused by the single-active-operation guard.
+    const replacementResponse = await prepare(true);
+    assert.equal(replacementResponse.status, 202, await replacementResponse.clone().text());
+    const replacement = await replacementResponse.json() as any;
+    const old = await (await fetch(url + `/job?id=${stuck.id}`, { headers })).json() as any;
+    assert.equal(old.state, 'failed');
+    assert.match(old.progress, /cancel/i);
+    assert.equal(aborted, true);
+    let ready: any;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      ready = await (await fetch(url + `/job?id=${replacement.id}`, { headers })).json();
+      if (ready.state !== 'running') break;
+      await new Promise(resolve => setTimeout(resolve, 5));
+    }
+    assert.equal(ready.state, 'ready');
+  } finally { release(); await new Promise<void>(resolve => server.close(() => resolve())); }
+});
+
 test('cancel-session cancels a running preparation without its job ID', async () => {
   let release!: () => void;
   const gate = new Promise<void>(resolve => release = resolve);

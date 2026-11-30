@@ -205,6 +205,7 @@ test('the real SDK export panel', { timeout: 45000 }, async t => {
     await frame.getByRole('status').filter({ hasText: 'Archive saved' }).waitFor();
     assert.equal(targets.at(-2), 'ses_root'); assert.equal(targets.at(-1), 'ses_other');
     assert.equal(prepareBodies.at(-1)?.cancelOtherSessions, true, 'A new preparation must cancel abandoned jobs from the previous session');
+    assert.ok(prepareBodies.every(body => body.cancelSameSession === true), 'Every preparation must replace abandoned work for its own session, including after a reload');
     assert.equal(await frame.getByRole('checkbox', { name: /^Include generated-image\.png/ }).count(), 0);
     assert.ok(!(await page.evaluate(() => (window as any).calls)).includes('generate'));
     // A Cancel click must stop the panel immediately even while the service's

@@ -55,6 +55,14 @@ export function createService(token: string, source: { capture(target: ExportTar
         if (input.includeSubagents !== undefined && typeof input.includeSubagents !== 'boolean') throw new Error('Invalid subagent inclusion option.');
         if (input.profile !== undefined && !['complete', 'resume'].includes(input.profile) || input.retainHistory !== undefined && typeof input.retainHistory !== 'boolean') throw new Error('Invalid export profile.');
         if (input.cancelOtherSessions !== undefined && typeof input.cancelOtherSessions !== 'boolean') throw new Error('Invalid running-export cancellation option.');
+        if (input.cancelSameSession !== undefined && typeof input.cancelSameSession !== 'boolean') throw new Error('Invalid same-session cancellation option.');
+        if (input.cancelSameSession === true) {
+          // A reloaded panel keeps the same target but has no handle for its
+          // own abandoned preparation, archive or chooser. Replacing that
+          // work is the only way to recover without asking the user to switch
+          // sessions; the newest preparation wins.
+          cancelRunning(candidate => candidate.sessionID === target.sessionID);
+        }
         if (input.cancelOtherSessions === true) {
           // A new export in another session means the user has moved on. The
           // panel may have lost the old job handle after a reload or a stuck

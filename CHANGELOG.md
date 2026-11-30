@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.8
+
+- Recover a preparation after a panel reload that stays on the same session: a new preparation replaces running work for its own session as well as for other sessions, so the service cannot keep an abandoned job that the panel no longer has a handle for.
+
 ## 0.5.7
 
 - Recover from an export left running after a session switch or panel reload: a new preparation cancels running work for other sessions before it starts, and the panel sends a session-scoped cancellation without needing the old job handle.

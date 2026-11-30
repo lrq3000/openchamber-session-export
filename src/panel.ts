@@ -220,8 +220,10 @@ class ExportPanel {
 
   private requestPreparation(target: ExportTarget, inspectFiles: boolean): Promise<RecordData> {
     // A new preparation must be able to abandon work from the previous session
-    // even if this panel lost the old job handle after a switch or a reload.
-    return this.request('/prepare', 'POST', { target, inspectFiles, profile: this.profile, includeSubagents: this.includeSubagents, retainHistory: this.profile === 'resume' && this.retainHistory, cancelOtherSessions: true });
+    // and its own abandoned work after a reload, even if this panel lost the
+    // old job handle. The service replaces matching running work before its
+    // busy check, so a same-session retry cannot be refused with 409.
+    return this.request('/prepare', 'POST', { target, inspectFiles, profile: this.profile, includeSubagents: this.includeSubagents, retainHistory: this.profile === 'resume' && this.retainHistory, cancelOtherSessions: true, cancelSameSession: true });
   }
 
   private async prepare(): Promise<void> {
