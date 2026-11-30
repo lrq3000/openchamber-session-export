@@ -13,6 +13,10 @@ The canonical source is [lrq3000/openchamber-session-export](https://github.com/
 
 See [CHANGELOG.md](CHANGELOG.md) for release records and [HISTORY.md](HISTORY.md) for source extraction and provenance.
 
+![Session Export panel showing export mode, subagent, history and file options, ZIP sizing, destination settings, and both import methods.](docs/screenshots/session-export-panel.png)
+
+*Session Export in the browser with example data. Resume snapshot is selected to show the optional earlier-conversation setting; choose Complete from the same menu for a full backup.*
+
 ## Compatibility and installation units
 
 Install **one OpenChamber extension** through **Settings → Extensions → Add**, using the repository URL or the complete `openchamber/` folder. It contains a prebuilt panel, service and bundled OpenCode plugin declared with `contributes.opencodePlugin`. OpenChamber manages plugin loading after approval; do not manually add the root package to OpenCode's `plugins` array.
@@ -104,6 +108,8 @@ The companion uses a five-minute, archive-scoped, single-redemption ticket in th
 3. Choose **Preview import**. The service freezes a private ZIP copy, validates entries/checksums/resource limits, prepares fresh session/message/tool/shell IDs, adapts supported references and checks the fully adapted JSON budget. Review sizes, counts, dependencies, warnings, the generated restored-file directory and job ID.
 4. Confirm **Import as new session**. Files go only into a new `.openchamber-imports/<job-id>/` directory; existing project files are not replaced. The plugin imports parents before children through the official API, restores session instructions, and reads messages, session identity/pins and instructions back before reporting success.
 5. Choose **Open imported session**. Source sessions, source ZIP and source files are unchanged; restoring the same ZIP again requires a fresh preview and creates another independent set of sessions.
+
+![Example import preview showing archive counts and sizes, the destination, the restored-file location, and the job ID before confirmation.](docs/screenshots/session-import-preview.png)
 
 The importer adapts only copies. Unfinished assistants are sealed with an explicit aborted marker so the official importer does not truncate later records. Running tool state is preserved in provenance and converted to an interrupted result; running shell/compaction records become interrupted copies. No execution resumes. The originals stay in the ZIP. Legacy attachments missing bytes must have a selected archived file from which to hydrate them; the importer never follows a historical source path or downloads a remote URI.
 
