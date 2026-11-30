@@ -81,6 +81,17 @@ test('shipped bundles retain the full copyright and license notices of their bun
   }
 });
 
+test('shipped bundles use checkout-relative dependency paths reproducible in CI', () => {
+  // A worktree that links node_modules to the main checkout must not leak
+  // parent-relative module comments into the committed bundles. CI checks out
+  // the repository with node_modules at its root and rebuilds with those
+  // checkout-relative paths, then requires a clean diff.
+  for (const bundle of ['openchamber/panel/app.js', 'openchamber/service.cjs', 'openchamber/plugin/index.js']) {
+    const code = readFileSync(bundle, 'utf8').replace(/\r\n/g, '\n');
+    assert.doesNotMatch(code, /\/\/ (?:\.\.\/)+node_modules\//, `${bundle} must not record a parent-relative node_modules path; rebuild through the checkout so CI reproduces the bundle`);
+  }
+});
+
 test('Git-tracked packages include built panel assets and a dependency-free working service', async () => {
   // Local ignored build outputs previously masked what a Git install actually receives.
   const tracked = new Set(execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean));
