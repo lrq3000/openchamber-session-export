@@ -43,6 +43,7 @@ class ExportPanel {
   private files: ButtonHandle;
   private activeJob?: { id: string; transfer: boolean };
   private cancelRequested = false;
+  private cancelReason = '';
   private cancelWake?: () => void;
   private exportJob = '';
   private downloadGrant?: { url: string; expiresAt: number };
@@ -61,7 +62,7 @@ class ExportPanel {
       <p id="destination-note" class="muted small"></p><div id="output-directory"></div>
       <div class="buttons"><span id="export-button"></span><span id="estimate-button"></span><span id="exact-button"></span><span id="cancel-button"></span></div><p id="size-preview" class="small"></p>
       <section id="inventory" hidden><h2>Review local files</h2><p class="muted small">Select files explicitly. Limits: 100 MiB per file, 500 MiB in total. Symbolic links and remote resources are not collected.</p><div id="asset-list"></div><div class="buttons"><span id="more-button"></span><span id="create-button"></span></div></section>
-      <p id="status" role="status" aria-live="polite"></p><p id="error" role="alert"></p>
+      <p id="status" role="status" aria-live="polite"></p><p id="export-warning" class="small warning" hidden>Do not switch to another session or this will cancel the current export.</p><p id="error" role="alert"></p>
       <section id="result" hidden><h2>Saved archive</h2><code id="result-path"></code><div class="buttons"><span id="copy-button"></span><span id="files-button"></span><span id="download-button"></span></div><p class="muted small">Use Files to download this ZIP, or move it with another tool. Navigate to the directory shown above if needed.</p></section>
       <details><summary>Optional private companion endpoint</summary><div id="companion-url"></div><p class="small muted">Only use a private HTTPS URL you control, ending in /companion. Its proxy must already route to this service; this setting does not configure networking. Desktop can use its existing loopback tunnel without this setting.</p></details>
       <p id="warnings" class="small warning"></p>
@@ -109,7 +110,11 @@ class ExportPanel {
 
   private context(directory: string, session: SessionSnapshot | null): void {
     if (directory !== this.directory || session?.id !== this.session?.id) {
-      if (this.destinationJob) void this.request('/destination/cancel', 'POST', { id: this.destinationJob }).catch(() => {});
+      // The panel owns one visible operation. Switching sessions must not
+      // leave an export running invisibly or block the newly selected
+      // session; cancel it and report the reason when it unwinds.
+      if (this.busy) void this.cancelActive('The selected session changed; the export was cancelled. No new archive is expected.');
+      else if (this.destinationJob) void this.request('/destination/cancel', 'POST', { id: this.destinationJob }).catch(() => {});
       this.epoch++; this.includeFiles = false; this.includeSubagents = false; this.clearPreview(); this.resultPath = '';
       this.element('result').hidden = true;
       for (const id of ['status', 'error', 'warnings']) this.text(id, '');
@@ -139,6 +144,7 @@ class ExportPanel {
     this.historyControl.update({ checked: this.retainHistory, disabled: this.busy }); this.element('history-control').hidden = this.profile !== 'resume';
     for (const control of [this.estimate, this.exact]) control.update({ disabled: this.busy || !this.session || !this.directory });
     this.cancel.update({ disabled: !this.busy || this.cancelRequested, loading: this.cancelRequested });
+    this.element('export-warning').hidden = !this.busy || this.cancelRequested;
     this.companionControl.update({ disabled: this.busy });
     this.download.update({ disabled: !this.exportJob }); this.element('download-button').hidden = !this.nativeCompanion && !this.companionUrl;
     this.element('output-directory').hidden = this.nativeDestination;
@@ -153,18 +159,18 @@ class ExportPanel {
   }
 
   private begin(): void {
-    this.activeJob = undefined; this.cancelRequested = false; this.cancelWake = undefined;
+    this.activeJob = undefined; this.cancelRequested = false; this.cancelReason = ''; this.cancelWake = undefined;
     this.busy = true; this.resultPath = ''; this.element('result').hidden = true;
     this.text('error', ''); this.text('warnings', ''); this.text('status', 'Preparing export…'); this.refresh();
   }
 
   private finish(): void {
-    this.activeJob = undefined; this.busy = false; this.cancelRequested = false; this.cancelWake = undefined; this.refresh();
+    this.activeJob = undefined; this.busy = false; this.cancelRequested = false; this.cancelReason = ''; this.cancelWake = undefined; this.refresh();
   }
 
   private reportCancelled(): void {
     this.text('error', '');
-    this.text('status', 'Export cancelled. No new archive is expected; check the destination if writing had already started.');
+    this.text('status', this.cancelReason || 'Export cancelled. No new archive is expected; check the destination if writing had already started.');
   }
 
   /** Register a job and apply a Cancel that was clicked while the request was still in flight. */
@@ -344,13 +350,17 @@ class ExportPanel {
     } catch (error) { if (error instanceof ExportCancelled) this.reportCancelled(); else this.text('error', error instanceof Error ? error.message : 'Size preview failed.'); }
     finally { this.finish(); }
   }
-  private async cancelJob() {
+  private cancelJob(): void {
+    void this.cancelActive('Export cancelled. No new archive is expected; check the destination if writing had already started.');
+  }
+
+  private async cancelActive(reason: string): Promise<void> {
     if (!this.busy || this.cancelRequested) return;
-    this.cancelRequested = true;
-    this.refresh();
+    this.cancelRequested = true; this.cancelReason = reason; this.refresh();
     this.text('status', 'Cancelling export…');
-    // Stop an in-flight poll before sending the request. The button must work
-    // even when the service or host bridge is itself unresponsive.
+    // Stop an in-flight poll before sending the request. The button and a
+    // session change must work even when the service or host bridge is itself
+    // unresponsive.
     this.cancelWake?.();
     try {
       if (this.destinationJob) await this.request('/destination/cancel', 'POST', { id: this.destinationJob });
