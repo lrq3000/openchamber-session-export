@@ -2744,6 +2744,8 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
     }
     context(directory, session) {
       if (directory !== this.directory || session?.id !== this.session?.id) {
+        const previousSessionID = this.session?.id;
+        if (previousSessionID) this.cancelSession(previousSessionID);
         if (this.busy) void this.cancelActive("The selected session changed; the export was cancelled. No new archive is expected.");
         else if (this.destinationJob) void this.request("/destination/cancel", "POST", { id: this.destinationJob }).catch(() => {
         });
@@ -2879,7 +2881,7 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
       }
     }
     requestPreparation(target, inspectFiles) {
-      return this.request("/prepare", "POST", { target, inspectFiles, profile: this.profile, includeSubagents: this.includeSubagents, retainHistory: this.profile === "resume" && this.retainHistory });
+      return this.request("/prepare", "POST", { target, inspectFiles, profile: this.profile, includeSubagents: this.includeSubagents, retainHistory: this.profile === "resume" && this.retainHistory, cancelOtherSessions: true });
     }
     async prepare() {
       if (this.busy) return;
@@ -3067,6 +3069,10 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
       } finally {
         this.finish();
       }
+    }
+    cancelSession(sessionID) {
+      void this.request("/cancel-session", "POST", { sessionID }).catch(() => {
+      });
     }
     cancelJob() {
       void this.cancelActive("Export cancelled. No new archive is expected; check the destination if writing had already started.");

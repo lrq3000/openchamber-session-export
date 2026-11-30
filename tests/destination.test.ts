@@ -80,6 +80,32 @@ test('keeps a prepared export usable after a long chooser and publishes the exac
   assert.deepEqual(await readFile(chosen), original);
 });
 
+test('cancel-session aborts a pending chooser so a later session is not blocked', async () => {
+  const picker = { choose: async (_name: string, signal: AbortSignal) => new Promise<any>(resolve => signal.addEventListener('abort', () => resolve({ state: 'cancelled' }), { once: true })) };
+  const server = createService('destination-session-fixture', { capture: async () => diskCapture() }, { picker });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${(server.address() as any).port}`, headers = { Authorization: 'Bearer destination-session-fixture', 'Content-Type': 'application/json' };
+  const post = (path: string, data: unknown) => fetch(base + path, { method: 'POST', headers, body: JSON.stringify(data) });
+  const job = async (id: string) => (await (await fetch(base + '/job?id=' + id, { headers })).json() as any);
+  const finish = async (id: string) => { let value = await job(id); while (value.state === 'running') { await new Promise(resolve => setTimeout(resolve, 5)); value = await job(id); } return value; };
+  try {
+    const prepared = await post('/prepare', { target: { ...capture().target, sessionID: 'ses_old' } });
+    const ready = await finish((await prepared.json() as any).id);
+    const pending = await (await post('/destination', { preparedID: ready.prepared.id })).json() as any;
+    assert.equal((await job(pending.id)).state, 'running');
+    // The old panel lost the chooser handle. Session-scoped cancellation must
+    // release the single dialog so a different session can prepare at once.
+    const cancelled = await post('/cancel-session', { sessionID: 'ses_old' });
+    assert.equal(cancelled.status, 200);
+    const settled = await finish(pending.id);
+    assert.equal(settled.state, 'ready');
+    assert.equal(settled.destination, 'cancelled');
+    assert.equal((await post('/export', { preparedID: ready.prepared.id, destinationID: pending.id, options: { outputDirectory: await temporary('cancelled-session') } })).status, 400);
+    const replacement = await post('/prepare', { target: { ...capture().target, sessionID: 'ses_new' }, cancelOtherSessions: true });
+    assert.equal(replacement.status, 202, await replacement.clone().text());
+  } finally { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
+});
+
 test('acknowledges a slow chooser, binds its selection once, and never writes after cancellation or unavailability', async () => {
   const directory = await temporary('destination-service'), selected = join(directory, 'selected.zip');
   let release!: (value: any) => void;

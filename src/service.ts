@@ -18,6 +18,26 @@ export function createService(token: string, source: { capture(target: ExportTar
   const transfers = new TransferService(exporter, options.plugin ?? (async () => { throw new Error('Approve the bundled OpenCode plugin in Settings → Extensions to import sessions.'); }), options.dataDirectory ?? join(tmpdir(), 'opencode', `session-transfer-${randomUUID()}`));
   const picker = options.picker ?? new WindowsSaveDialog();
   const destinations = new Map<string, { job: JobStatus; preparedID: string; controller: AbortController; path?: string; used: boolean }>();
+  /**
+   * Cancel running work matching a target predicate. This is the recovery path
+   * when a session switch or panel reload loses the preparation or archive
+   * handle: the service still owns the abandoned job and its target identity.
+   */
+  const cancelRunning = (matches: (target: ExportTarget) => boolean): number => {
+    let cancelled = 0;
+    for (const [id, job] of jobs) {
+      if (job.state !== 'running' || !matches(job.target)) continue;
+      Object.assign(job, { state: 'failed', progress: 'Preparation cancelled', error: 'Export preparation cancelled; source sessions and files were not changed.' });
+      controllers.get(id)?.abort(); cancelled++;
+    }
+    for (const record of destinations.values()) {
+      if (record.job.state !== 'running' || !matches(record.job.target)) continue;
+      record.controller.abort(); record.path = undefined;
+      Object.assign(record.job, { state: 'ready', destination: 'cancelled', progress: 'Export cancelled; no archive was written' });
+      cancelled++;
+    }
+    return cancelled + exporter.cancelWhere(matches);
+  };
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
     if (await transfers.companion.handle(request, response, url.pathname)) return;
@@ -29,13 +49,21 @@ export function createService(token: string, source: { capture(target: ExportTar
       if (url.pathname === '/connection' && request.method === 'GET' && source.connection) return respond(response, 200, await source.connection());
       if (url.pathname === '/prepare' && request.method === 'POST') {
         const input = await body(request), value = input.target;
-        if ([...destinations.values()].some(value => value.job.state === 'running')) return respond(response, 409, { error: 'Finish or cancel the open Save As dialog first.' });
-        if ([...jobs.values()].some(job => job.state === 'running')) return respond(response, 409, { error: 'A preparation is already running.' });
         if (!value || typeof value.sessionID !== 'string' || !/^ses_[a-zA-Z0-9_-]{1,200}$/.test(value.sessionID) || typeof value.directory !== 'string' || !value.directory || value.directory.length > 4096 || value.directory.includes('\0')) throw new Error('Choose a valid session and directory.');
         const target: ExportTarget = { sessionID: value.sessionID, directory: value.directory, title: typeof value.title === 'string' ? value.title.slice(0, 500) : undefined };
         if (input.inspectFiles !== undefined && typeof input.inspectFiles !== 'boolean') throw new Error('Invalid file-inventory option.');
         if (input.includeSubagents !== undefined && typeof input.includeSubagents !== 'boolean') throw new Error('Invalid subagent inclusion option.');
         if (input.profile !== undefined && !['complete', 'resume'].includes(input.profile) || input.retainHistory !== undefined && typeof input.retainHistory !== 'boolean') throw new Error('Invalid export profile.');
+        if (input.cancelOtherSessions !== undefined && typeof input.cancelOtherSessions !== 'boolean') throw new Error('Invalid running-export cancellation option.');
+        if (input.cancelOtherSessions === true) {
+          // A new export in another session means the user has moved on. The
+          // panel may have lost the old job handle after a reload or a stuck
+          // request, so the service cancels abandoned work for other sessions
+          // before applying the single-active-operation guard.
+          cancelRunning(candidate => candidate.sessionID !== target.sessionID);
+        }
+        if ([...destinations.values()].some(value => value.job.state === 'running')) return respond(response, 409, { error: 'Finish or cancel the open Save As dialog first.' });
+        if ([...jobs.values()].some(job => job.state === 'running')) return respond(response, 409, { error: 'A preparation is already running.' });
         const job: JobStatus = { id: randomUUID(), target, state: 'running', progress: 'Reading session evidence' }, controller = new AbortController();
         if (jobs.size >= 32) jobs.delete(jobs.keys().next().value!);
         jobs.set(job.id, job);
@@ -62,6 +90,11 @@ export function createService(token: string, source: { capture(target: ExportTar
         // Cancellation is idempotent. A late click after a job finished must
         // still stop the panel instead of turning into a red cancellation error.
         return respond(response, 200, { cancelled: true, preparation: Boolean(controller), export: exportCancelled });
+      }
+      if (url.pathname === '/cancel-session' && request.method === 'POST') {
+        const input = await body(request);
+        if (typeof input.sessionID !== 'string' || !/^ses_[a-zA-Z0-9_-]{1,200}$/.test(input.sessionID)) throw new Error('Invalid session identity.');
+        return respond(response, 200, { cancelled: true, jobs: cancelRunning(target => target.sessionID === input.sessionID) });
       }
       if (url.pathname === '/job' && request.method === 'GET') {
         const id = url.searchParams.get('id') ?? '';

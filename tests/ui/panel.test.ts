@@ -77,6 +77,8 @@ test('the real SDK export panel', { timeout: 45000 }, async t => {
   await new Promise<void>(resolve => service.listen(0, '127.0.0.1', resolve));
   const serviceURL = `http://127.0.0.1:${(service.address() as any).port}`;
   const seen: string[] = [];
+  const prepareBodies: any[] = [];
+  const cancelSessionBodies: any[] = [];
   const host = createServer(async (req, res) => {
     if (req.url === '/') {
       res.setHeader('Content-Type', 'text/html');
@@ -100,6 +102,8 @@ test('the real SDK export panel', { timeout: 45000 }, async t => {
       const message = parseGuestMessage(JSON.parse(Buffer.concat(chunks).toString()));
       if (message?.type !== 'service-request') { res.writeHead(400); res.end(); return; }
       const payload = message.payload; seen.push(payload.path);
+      if (payload.path === '/prepare' && typeof payload.body === 'string') prepareBodies.push(JSON.parse(payload.body));
+      if (payload.path === '/cancel-session' && typeof payload.body === 'string') cancelSessionBodies.push(JSON.parse(payload.body));
       const url = new URL(payload.path, serviceURL); for (const [key, value] of Object.entries(payload.query ?? {})) url.searchParams.set(key, value);
       const response = await fetch(url, { method: payload.method, headers: { Authorization: 'Bearer ui-fixture-secret' }, body: payload.body });
       res.writeHead(response.status, { 'Content-Type': 'application/json' }); res.end(await response.text());
@@ -183,21 +187,24 @@ test('the real SDK export panel', { timeout: 45000 }, async t => {
     await exportWarning.waitFor({ state: 'visible' });
     assert.equal((await exportWarning.innerText()).trim(), 'Do not switch to another session or this will cancel the current export.');
     assert.equal(await frame.getByRole('button', { name: 'Export mode', exact: true }).isDisabled(), true);
-    const cancelsBeforeSwitch = seen.filter(path => path === '/cancel').length;
+    const cancelsBeforeSwitch = seen.filter(path => path === '/cancel' || path === '/cancel-session').length;
     await page.evaluate(() => (window as any).changeSession());
     await frame.getByText('Another session', { exact: true }).waitFor();
     assert.equal(await frame.getByRole('checkbox', { name: 'Include referenced local files', exact: true }).isChecked(), false);
     // The blocked capture still ignores its abort. The panel must release the
-    // new session immediately and send a cancellation to the old job.
+    // new session immediately and send a cancellation to the old session.
     await frame.locator('#profile-control button:enabled').waitFor();
     assert.equal(await frame.getByRole('button', { name: 'Export session', exact: true }).isDisabled(), false);
     assert.equal(await exportWarning.isVisible(), false);
-    for (let attempt = 0; attempt < 100 && seen.filter(path => path === '/cancel').length === cancelsBeforeSwitch; attempt++) await new Promise(resolve => setTimeout(resolve, 10));
-    assert.ok(seen.filter(path => path === '/cancel').length > cancelsBeforeSwitch, `The session switch must cancel the previous export; routes: ${seen.join(', ')}`);
+    for (let attempt = 0; attempt < 100 && !cancelSessionBodies.some(body => body.sessionID === 'ses_root'); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.ok(cancelSessionBodies.some(body => body.sessionID === 'ses_root'), `The previous session must be cancelled by identity; bodies: ${JSON.stringify(cancelSessionBodies)}`);
+    for (let attempt = 0; attempt < 100 && seen.filter(path => path === '/cancel' || path === '/cancel-session').length === cancelsBeforeSwitch; attempt++) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.ok(seen.filter(path => path === '/cancel' || path === '/cancel-session').length > cancelsBeforeSwitch, `The session switch must cancel the previous export; routes: ${seen.join(', ')}`);
     release(); blocked = false;
     await frame.getByRole('button', { name: 'Export session', exact: true }).click();
     await frame.getByRole('status').filter({ hasText: 'Archive saved' }).waitFor();
     assert.equal(targets.at(-2), 'ses_root'); assert.equal(targets.at(-1), 'ses_other');
+    assert.equal(prepareBodies.at(-1)?.cancelOtherSessions, true, 'A new preparation must cancel abandoned jobs from the previous session');
     assert.equal(await frame.getByRole('checkbox', { name: /^Include generated-image\.png/ }).count(), 0);
     assert.ok(!(await page.evaluate(() => (window as any).calls)).includes('generate'));
     // A Cancel click must stop the panel immediately even while the service's

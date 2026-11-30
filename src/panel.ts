@@ -113,6 +113,8 @@ class ExportPanel {
       // The panel owns one visible operation. Switching sessions must not
       // leave an export running invisibly or block the newly selected
       // session; cancel it and report the reason when it unwinds.
+      const previousSessionID = this.session?.id;
+      if (previousSessionID) this.cancelSession(previousSessionID);
       if (this.busy) void this.cancelActive('The selected session changed; the export was cancelled. No new archive is expected.');
       else if (this.destinationJob) void this.request('/destination/cancel', 'POST', { id: this.destinationJob }).catch(() => {});
       this.epoch++; this.includeFiles = false; this.includeSubagents = false; this.clearPreview(); this.resultPath = '';
@@ -217,7 +219,9 @@ class ExportPanel {
   }
 
   private requestPreparation(target: ExportTarget, inspectFiles: boolean): Promise<RecordData> {
-    return this.request('/prepare', 'POST', { target, inspectFiles, profile: this.profile, includeSubagents: this.includeSubagents, retainHistory: this.profile === 'resume' && this.retainHistory });
+    // A new preparation must be able to abandon work from the previous session
+    // even if this panel lost the old job handle after a switch or a reload.
+    return this.request('/prepare', 'POST', { target, inspectFiles, profile: this.profile, includeSubagents: this.includeSubagents, retainHistory: this.profile === 'resume' && this.retainHistory, cancelOtherSessions: true });
   }
 
   private async prepare(): Promise<void> {
@@ -350,6 +354,12 @@ class ExportPanel {
     } catch (error) { if (error instanceof ExportCancelled) this.reportCancelled(); else this.text('error', error instanceof Error ? error.message : 'Size preview failed.'); }
     finally { this.finish(); }
   }
+  private cancelSession(sessionID: string): void {
+    // Best effort and idempotent; /prepare sends the same broad cancellation
+    // scope as a service-side backstop if this request is lost.
+    void this.request('/cancel-session', 'POST', { sessionID }).catch(() => {});
+  }
+
   private cancelJob(): void {
     void this.cancelActive('Export cancelled. No new archive is expected; check the destination if writing had already started.');
   }

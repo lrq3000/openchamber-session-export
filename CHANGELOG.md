@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.7
+
+- Recover from an export left running after a session switch or panel reload: a new preparation cancels running work for other sessions before it starts, and the panel sends a session-scoped cancellation without needing the old job handle.
+
 ## 0.5.6
 
 - Cancel the active export when the selected session changes instead of leaving a background job that the panel cannot recall, and show the session-switch warning while an export is active.

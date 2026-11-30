@@ -120,6 +120,23 @@ export class Exporter {
     controller.abort();
     return true;
   }
+
+  /**
+   * Cancel every running archive whose target matches. A session switch or a
+   * panel reload can lose the job handle while the service still knows the
+   * abandoned target; the next preparation can then release the deadlock.
+   */
+  cancelWhere(matches: (target: ExportTarget) => boolean): number {
+    let cancelled = 0;
+    for (const [id, job] of this.jobs) {
+      if (job.state !== 'running' || !matches(job.target)) continue;
+      const controller = this.controllers.get(id);
+      if (!controller) continue;
+      Object.assign(job, { state: 'failed', progress: 'Export cancelled', error: 'Export cancelled; source sessions and files were not changed.' });
+      controller.abort(); cancelled++;
+    }
+    return cancelled;
+  }
   close(): void { for (const controller of this.controllers.values()) controller.abort(); }
 
   async size(id: string, options: ExportOptions, exact = false): Promise<Record<string, unknown>> {

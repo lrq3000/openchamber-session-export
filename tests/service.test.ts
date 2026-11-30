@@ -3,12 +3,21 @@ import assert from 'node:assert/strict';
 import { createService } from '../src/service.js';
 import { Exporter } from '../src/exporter.js';
 import { capture, diskCapture, temporary } from './fixtures.js';
+import type { ExportTarget } from '../src/types.js';
+
+/** Session-scoped fixture: the archive validates that the target root session exists. */
+function targetCapture(target: ExportTarget) {
+  const data = capture();
+  data.target = target;
+  data.sessions[0].info.id = target.sessionID;
+  return data;
+}
 
 test('authenticates the service bridge and returns preparation jobs before slow capture finishes', async () => {
   let release!: () => void;
   const gate = new Promise<void>(resolve => release = resolve);
   let calls = 0;
-  const server = createService('fixture-secret', { capture: async target => { calls++; await gate; return diskCapture({ ...capture(), target }); }, connection: async () => ({ version: '2.2.5' }) });
+  const server = createService('fixture-secret', { capture: async target => { calls++; await gate; return diskCapture(targetCapture(target)); }, connection: async () => ({ version: '2.2.5' }) });
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${(server.address() as any).port}`;
   const headers = { Authorization: 'Bearer fixture-secret', 'Content-Type': 'application/json' };
@@ -52,7 +61,7 @@ test('cancel makes a stuck preparation observable and releases the slot without 
       calls++;
       await gate;
       options?.signal?.throwIfAborted();
-      return diskCapture({ ...capture(), target });
+      return diskCapture(targetCapture(target));
     },
   });
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -90,7 +99,7 @@ test('cancel makes a stuck preparation observable and releases the slot without 
 });
 
 test('cancel marks an archive job cancelled before its writer unwinds and never resurrects it', async () => {
-  const exporter = new Exporter({ capture: async target => diskCapture({ ...capture(), target }) });
+  const exporter = new Exporter({ capture: async target => diskCapture(targetCapture(target)) });
   try {
     const preview = await exporter.prepare(capture().target, false);
     const job = exporter.start(preview.id, { outputDirectory: await temporary('cancel-archive') });
@@ -107,4 +116,135 @@ test('cancel marks an archive job cancelled before its writer unwinds and never 
     assert.equal(settled.progress, 'Export cancelled');
     assert.equal(exporter.cancel(job.id), false, 'Cancellation must be idempotent');
   } finally { exporter.close(); }
+});
+
+test('a new preparation cancels a lost preparation from another session instead of deadlocking', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => release = resolve);
+  let aborted = false;
+  const server = createService('fixture-secret', {
+    capture: async (target, options) => {
+      if (target.sessionID === 'ses_stuck') {
+        options?.signal?.addEventListener('abort', () => { aborted = true; release(); }, { once: true });
+        await gate;
+        options?.signal?.throwIfAborted();
+      }
+      return diskCapture(targetCapture(target));
+    },
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${(server.address() as any).port}`;
+  const headers = { Authorization: 'Bearer fixture-secret', 'Content-Type': 'application/json' };
+  const prepare = (sessionID: string, cancelOtherSessions = false) => fetch(url + '/prepare', {
+    method: 'POST', headers,
+    body: JSON.stringify({ target: { ...capture().target, sessionID, directory: '/project' }, inspectFiles: false, cancelOtherSessions }),
+  });
+  try {
+    const stuckResponse = await prepare('ses_stuck');
+    assert.equal(stuckResponse.status, 202);
+    const stuck = await stuckResponse.json() as any;
+    // The panel has lost this job ID. The replacement request must still make
+    // progress by cancelling the abandoned preparation for the previous session.
+    const replacementResponse = await prepare('ses_other', true);
+    assert.equal(replacementResponse.status, 202, await replacementResponse.clone().text());
+    const replacement = await replacementResponse.json() as any;
+    const old = await (await fetch(url + `/job?id=${stuck.id}`, { headers })).json() as any;
+    assert.equal(old.state, 'failed');
+    assert.match(old.progress, /cancel/i);
+    assert.equal(aborted, true);
+    let ready: any;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      ready = await (await fetch(url + `/job?id=${replacement.id}`, { headers })).json();
+      if (ready.state !== 'running') break;
+      await new Promise(resolve => setTimeout(resolve, 5));
+    }
+    assert.equal(ready.state, 'ready');
+  } finally { release(); await new Promise<void>(resolve => server.close(() => resolve())); }
+});
+
+test('cancel-session cancels a running preparation without its job ID', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => release = resolve);
+  let aborted = false;
+  const server = createService('fixture-secret', {
+    capture: async (target, options) => {
+      if (target.sessionID === 'ses_stuck') {
+        options?.signal?.addEventListener('abort', () => { aborted = true; release(); }, { once: true });
+        await gate;
+        options?.signal?.throwIfAborted();
+      }
+      return diskCapture(targetCapture(target));
+    },
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${(server.address() as any).port}`;
+  const headers = { Authorization: 'Bearer fixture-secret', 'Content-Type': 'application/json' };
+  try {
+    const started = await fetch(url + '/prepare', {
+      method: 'POST', headers,
+      body: JSON.stringify({ target: { ...capture().target, sessionID: 'ses_stuck', directory: '/project' }, inspectFiles: false }),
+    });
+    assert.equal(started.status, 202);
+    const job = await started.json() as any;
+    const cancellation = await fetch(url + '/cancel-session', { method: 'POST', headers, body: JSON.stringify({ sessionID: 'ses_stuck' }) });
+    assert.equal(cancellation.status, 200);
+    assert.equal(aborted, true);
+    const cancelled = await (await fetch(url + `/job?id=${job.id}`, { headers })).json() as any;
+    assert.equal(cancelled.state, 'failed');
+    assert.match(cancelled.progress, /cancel/i);
+  } finally { release(); await new Promise<void>(resolve => server.close(() => resolve())); }
+});
+
+test('a new preparation cancels a running archive from another session so the new session is not blocked', async () => {
+  const stuck = capture();
+  stuck.target = { ...stuck.target, sessionID: 'ses_archive_stuck' };
+  stuck.sessions[0].info.id = 'ses_archive_stuck';
+  stuck.sessions[0].messages[1].content[0].text = 'x'.repeat(48 * 1024 * 1024);
+  const stuckSnapshot = await diskCapture(stuck);
+  const server = createService('fixture-secret', {
+    capture: async target => target.sessionID === 'ses_archive_stuck' ? stuckSnapshot : diskCapture(targetCapture(target)),
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${(server.address() as any).port}`;
+  const headers = { Authorization: 'Bearer fixture-secret', 'Content-Type': 'application/json' };
+  const prepare = (sessionID: string, cancelOtherSessions = false) => fetch(url + '/prepare', {
+    method: 'POST', headers,
+    body: JSON.stringify({ target: { ...capture().target, sessionID, directory: '/project' }, inspectFiles: false, cancelOtherSessions }),
+  });
+  const waitFor = async (id: string) => {
+    let value: any;
+    for (let attempt = 0; attempt < 400; attempt++) {
+      value = await (await fetch(url + `/job?id=${id}`, { headers })).json();
+      if (value.state !== 'running') break;
+      await new Promise(resolve => setTimeout(resolve, 5));
+    }
+    return value;
+  };
+  try {
+    const stuckPreparation = await (await prepare('ses_archive_stuck')).json() as any;
+    const stuckReady = await waitFor(stuckPreparation.id);
+    assert.equal(stuckReady.state, 'ready');
+    const archiveResponse = await fetch(url + '/export', {
+      method: 'POST', headers,
+      body: JSON.stringify({ preparedID: stuckReady.prepared.id, options: { outputDirectory: await temporary('stuck-archive') } }),
+    });
+    assert.equal(archiveResponse.status, 202);
+    const archive = await archiveResponse.json() as any;
+    const replacementResponse = await prepare('ses_other', true);
+    assert.equal(replacementResponse.status, 202, await replacementResponse.clone().text());
+    const replacement = await replacementResponse.json() as any;
+    const oldArchive = await (await fetch(url + `/job?id=${archive.id}`, { headers })).json() as any;
+    assert.equal(oldArchive.state, 'failed');
+    assert.match(oldArchive.progress, /cancel/i);
+    const replacementReady = await waitFor(replacement.id);
+    assert.equal(replacementReady.state, 'ready');
+    const replacementExport = await fetch(url + '/export', {
+      method: 'POST', headers,
+      body: JSON.stringify({ preparedID: replacementReady.prepared.id, options: { outputDirectory: await temporary('replacement-archive') } }),
+    });
+    assert.equal(replacementExport.status, 202, await replacementExport.clone().text());
+    const replacementArchive = await replacementExport.json() as any;
+    const replacementArchiveReady = await waitFor(replacementArchive.id);
+    assert.equal(replacementArchiveReady.state, 'ready', JSON.stringify(replacementArchiveReady));
+  } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
 });
