@@ -2629,7 +2629,7 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
       <p id="destination-note" class="muted small"></p><div id="output-directory"></div>
       <div class="buttons"><span id="export-button"></span><span id="estimate-button"></span><span id="exact-button"></span><span id="cancel-button"></span></div><p id="size-preview" class="small"></p>
       <section id="inventory" hidden><h2>Review local files</h2><p class="muted small">Select files explicitly. Limits: 100 MiB per file, 500 MiB in total. Symbolic links and remote resources are not collected.</p><div id="asset-list"></div><div class="buttons"><span id="more-button"></span><span id="create-button"></span></div></section>
-      <p id="status" role="status" aria-live="polite"></p><p id="error" role="alert"></p>
+      <p id="status" role="status" aria-live="polite"></p><p id="export-warning" class="small warning" hidden>Do not switch to another session or this will cancel the current export.</p><p id="error" role="alert"></p>
       <section id="result" hidden><h2>Saved archive</h2><code id="result-path"></code><div class="buttons"><span id="copy-button"></span><span id="files-button"></span><span id="download-button"></span></div><p class="muted small">Use Files to download this ZIP, or move it with another tool. Navigate to the directory shown above if needed.</p></section>
       <details><summary>Optional private companion endpoint</summary><div id="companion-url"></div><p class="small muted">Only use a private HTTPS URL you control, ending in /companion. Its proxy must already route to this service; this setting does not configure networking. Desktop can use its existing loopback tunnel without this setting.</p></details>
       <p id="warnings" class="small warning"></p>
@@ -2729,6 +2729,7 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
     files;
     activeJob;
     cancelRequested = false;
+    cancelReason = "";
     cancelWake;
     exportJob = "";
     downloadGrant;
@@ -2743,7 +2744,8 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
     }
     context(directory, session) {
       if (directory !== this.directory || session?.id !== this.session?.id) {
-        if (this.destinationJob) void this.request("/destination/cancel", "POST", { id: this.destinationJob }).catch(() => {
+        if (this.busy) void this.cancelActive("The selected session changed; the export was cancelled. No new archive is expected.");
+        else if (this.destinationJob) void this.request("/destination/cancel", "POST", { id: this.destinationJob }).catch(() => {
         });
         this.epoch++;
         this.includeFiles = false;
@@ -2777,6 +2779,7 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
       this.element("history-control").hidden = this.profile !== "resume";
       for (const control of [this.estimate, this.exact]) control.update({ disabled: this.busy || !this.session || !this.directory });
       this.cancel.update({ disabled: !this.busy || this.cancelRequested, loading: this.cancelRequested });
+      this.element("export-warning").hidden = !this.busy || this.cancelRequested;
       this.companionControl.update({ disabled: this.busy });
       this.download.update({ disabled: !this.exportJob });
       this.element("download-button").hidden = !this.nativeCompanion && !this.companionUrl;
@@ -2796,6 +2799,7 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
     begin() {
       this.activeJob = void 0;
       this.cancelRequested = false;
+      this.cancelReason = "";
       this.cancelWake = void 0;
       this.busy = true;
       this.resultPath = "";
@@ -2809,12 +2813,13 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
       this.activeJob = void 0;
       this.busy = false;
       this.cancelRequested = false;
+      this.cancelReason = "";
       this.cancelWake = void 0;
       this.refresh();
     }
     reportCancelled() {
       this.text("error", "");
-      this.text("status", "Export cancelled. No new archive is expected; check the destination if writing had already started.");
+      this.text("status", this.cancelReason || "Export cancelled. No new archive is expected; check the destination if writing had already started.");
     }
     /** Register a job and apply a Cancel that was clicked while the request was still in flight. */
     startJob(id, transfer) {
@@ -3063,9 +3068,13 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
         this.finish();
       }
     }
-    async cancelJob() {
+    cancelJob() {
+      void this.cancelActive("Export cancelled. No new archive is expected; check the destination if writing had already started.");
+    }
+    async cancelActive(reason) {
       if (!this.busy || this.cancelRequested) return;
       this.cancelRequested = true;
+      this.cancelReason = reason;
       this.refresh();
       this.text("status", "Cancelling export\u2026");
       this.cancelWake?.();

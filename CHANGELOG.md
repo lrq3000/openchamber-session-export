@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.6
+
+- Cancel the active export when the selected session changes instead of leaving a background job that the panel cannot recall, and show the session-switch warning while an export is active.
+
 ## 0.5.5
 
 - Exports of a running session now save the recorded transcript instead of waiting for the current turn; the optional durable log is skipped for active sessions, optional context/instruction reads are bounded, and subagent sessions follow the same rule.
