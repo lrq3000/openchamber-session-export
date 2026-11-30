@@ -12,13 +12,43 @@ import type { CaptureOptions, CaptureSnapshot, ExportTarget, SessionRecord } fro
 /** Backend-only credentials. Native host access does not expose the upstream version. */
 export interface Connection { url: string; version: string | null; token?: string }
 
+/**
+ * Optional evidence must never hold an export open for a running turn. A
+ * durable log or context stream can stay open while the agent is writing, so
+ * the primary transcript is captured first and these optional reads are
+ * bounded. The user still gets the current state, marked as non-atomic, and
+ * a warning explains what was not collected.
+ */
+export const OPTIONAL_EVIDENCE_TIMEOUT_MS = 10_000;
+
+/**
+ * Bound optional evidence without downgrading a real user cancellation.
+ * The deadline races the work itself, not only its abort signal, so a
+ * transport that ignores abort cannot hold the whole export open.
+ */
+export async function optionalWithin<T>(label: string, work: (signal?: AbortSignal) => Promise<T>, outer?: AbortSignal, timeoutMs = OPTIONAL_EVIDENCE_TIMEOUT_MS): Promise<T> {
+  const controller = new AbortController();
+  const message = `${label} did not finish within ${timeoutMs / 1000} seconds; the archive keeps the evidence already captured.`;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => { controller.abort(); reject(new Error(message)); }, timeoutMs);
+  });
+  const signal = outer ? AbortSignal.any([outer, controller.signal]) : controller.signal;
+  try { return await Promise.race([work(signal), deadline]); }
+  catch (error) { outer?.throwIfAborted(); throw error; }
+  finally { clearTimeout(timer); }
+}
+
 /** GET-only projected capture. No cumulative evidence limit: page values, session records and logs are staged on disk. */
 export class SessionSource {
   constructor(private connection: Connection, private signal?: AbortSignal) {}
 
   async capture(target: ExportTarget, options: CaptureOptions = {}): Promise<CaptureSnapshot> {
-    // Each capture owns its cancellation signal, even when a caller reuses a source.
-    if (options.signal !== this.signal) return new SessionSource(this.connection, options.signal).capture(target, options);
+    // Each capture owns its cancellation signal, even when a caller reuses a
+    // source. The constructor signal is the default: a direct caller that
+    // passes it only once must still be able to cancel the capture.
+    const signal = options.signal ?? this.signal;
+    if (signal !== this.signal) return new SessionSource(this.connection, signal).capture(target, { ...options, signal });
     if (!/^ses_[a-zA-Z0-9_-]{1,200}$/.test(target.sessionID) || !target.directory) throw new Error('A valid session and directory are required.');
     const store = await CaptureStore.create();
     const includeSubagents = options.includeSubagents === true;
@@ -79,27 +109,39 @@ export class SessionSource {
     for await (const record of store.records<SessionRecord>('core-sessions')) {
       this.signal?.throwIfAborted();
       for (const [suffix, field] of [['context', 'contextPath'], ['instructions', 'instructionsPath']] as const) {
+        const label = suffix === 'context' ? 'Effective context' : 'Session instructions';
         try {
           const endpoint = suffix === 'context' ? `/api/session/${record.id}/context` : `/api/experimental/session/${record.id}/instructions/entries`;
-          const document = await this.document(endpoint, {}, store), path = join(store.root, `${suffix}-${record.id}.json`);
+          const document = await this.optional(`${label} for ${record.id}`, signal => this.document(endpoint, {}, store, signal));
+          const path = join(store.root, `${suffix}-${record.id}.json`);
           await this.write(document.json(await this.bodyPath(document)), path); record[field] = path;
-        } catch {
+        } catch (error) {
           this.signal?.throwIfAborted();
-          if (options.profile === 'resume') throw new Error('Resume snapshots require the approved bundled OpenCode plugin to read effective context and instructions.');
-          await warn(`${suffix === 'context' ? 'Effective context' : 'Session instructions'} unavailable for ${record.id}; portable context coverage is incomplete.`);
+          if (options.profile === 'resume') throw new Error(`Resume snapshots require the approved bundled OpenCode plugin to read effective context and instructions for ${record.id}. ${error instanceof Error ? error.message : 'The read failed.'}`);
+          await warn(`${label} unavailable for ${record.id}; portable context coverage is incomplete${error instanceof Error ? ` (${error.message})` : ''}.`);
         }
       }
       if (options.profile === 'resume') {
         record.log = { available: false, error: 'Historical logs are intentionally excluded from resume snapshots.' };
+      } else if (record.active === true) {
+        // The message pages above already describe the observed state. A
+        // running turn can keep the optional durable-log stream open, so skip
+        // it instead of waiting for a turn the user did not ask to finish.
+        record.log = { available: false, error: 'The session was running; the optional durable log was skipped so the archive keeps its current state.' };
+        await warn(`Durable log skipped for ${record.id}: the session was running.`);
       } else try {
-        const log = await this.log(record.id, store);
+        const log = await this.optional(`Durable log for ${record.id}`, signal => this.log(record.id, store, signal));
         record.eventsPath = log.path; record.log = { available: true, watermark: log.watermark };
       } catch (error) {
+        this.signal?.throwIfAborted();
         record.log = { available: false, error: error instanceof Error ? error.message : 'Log unavailable.' };
         await warn(`Durable log unavailable for ${record.id}: ${record.log.error}`);
       }
       await store.append('sessions', record);
     }
+    // A cancel can arrive during the final optional read. Never turn that
+    // user decision into a successful preparation.
+    this.signal?.throwIfAborted();
     snapshot.endedAt = new Date().toISOString();
     return snapshot;
   }
@@ -125,14 +167,14 @@ export class SessionSource {
     } while (cursor);
   }
 
-  private async response(path: string, query: Record<string, string> = {}): Promise<Response> {
+  private async response(path: string, query: Record<string, string> = {}, signal = this.signal): Promise<Response> {
     const base = new URL(this.connection.url);
     if (!['127.0.0.1', '[::1]', 'localhost'].includes(base.hostname) || base.protocol !== 'http:' || base.username || base.password) throw new Error('Only a verified local OpenChamber proxy is supported.');
     const url = new URL(path, base);
     for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 15000);
     try {
-      const response = await fetch(url, { redirect: 'error', signal: this.signal ? AbortSignal.any([controller.signal, this.signal]) : controller.signal, cache: 'no-store', ...(this.connection.token ? { headers: { Authorization: `Bearer ${this.connection.token}` } } : {}) });
+      const response = await fetch(url, { redirect: 'error', signal: signal ? AbortSignal.any([controller.signal, signal]) : controller.signal, cache: 'no-store', ...(this.connection.token ? { headers: { Authorization: `Bearer ${this.connection.token}` } } : {}) });
       if (!response.ok) { await response.body?.cancel(); throw new Error(`OpenCode GET ${path} returned ${response.status}.`); }
       return response;
     } finally { clearTimeout(timer); }
@@ -155,8 +197,17 @@ export class SessionSource {
     } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
   }
 
-  private async document(path: string, query: Record<string, string>, store: CaptureStore): Promise<JsonDocument> {
-    const response = await this.response(path, query);
+  /**
+   * Bound optional evidence without downgrading a real user cancellation.
+   * A timeout becomes a warning in the caller; an abort of the capture signal
+   * is rethrown so Cancel never produces a successful preparation.
+   */
+  private optional<T>(label: string, work: (signal?: AbortSignal) => Promise<T>): Promise<T> {
+    return optionalWithin(label, work, this.signal);
+  }
+
+  private async document(path: string, query: Record<string, string>, store: CaptureStore, signal = this.signal): Promise<JsonDocument> {
+    const response = await this.response(path, query, signal);
     return JsonDocument.capture(this.body(response), join(store.root, `response-${randomUUID()}.json`));
   }
 
@@ -164,8 +215,8 @@ export class SessionSource {
     await pipeline(Readable.from(source, { objectMode: false }), createWriteStream(path, { flags: 'wx', mode: 0o600 }));
   }
 
-  private async log(id: string, store: CaptureStore): Promise<{ path: string; watermark?: number }> {
-    const response = await this.response(`/api/experimental/session/${encodeURIComponent(id)}/log`, { follow: 'false' });
+  private async log(id: string, store: CaptureStore, signal = this.signal): Promise<{ path: string; watermark?: number }> {
+    const response = await this.response(`/api/experimental/session/${encodeURIComponent(id)}/log`, { follow: 'false' }, signal);
     const path = join(store.root, `events-${randomUUID()}.jsonl`);
     let synced = false, watermark: number | undefined;
     const frames = this.frames(this.body(response), store);
