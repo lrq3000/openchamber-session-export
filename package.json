@@ -1,12 +1,12 @@
 {
   "name": "openchamber-session-export",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "private": true,
   "type": "module",
   "metadata": {
-    "version": "0.5.4",
+    "version": "0.5.5",
     "creation": "2026-11-07",
-    "last_updated": "2026-11-24"
+    "last_updated": "2026-11-30"
   },
   "repository": {
     "type": "git",
