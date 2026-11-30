@@ -6,6 +6,9 @@ import type { ExportProfile } from './types.js';
 import { ImportPanel } from './import-panel.js';
 import { formatBytes } from './panel-api.js';
 
+/** A local cancellation must stop polling even if the service is slow to unwind. */
+class ExportCancelled extends Error { constructor() { super('Export cancelled.'); } }
+
 /** The host owns navigation; each user action owns an immutable export target. */
 class ExportPanel {
   private directory = '';
@@ -39,6 +42,8 @@ class ExportPanel {
   private download: ButtonHandle;
   private files: ButtonHandle;
   private activeJob?: { id: string; transfer: boolean };
+  private cancelRequested = false;
+  private cancelWake?: () => void;
   private exportJob = '';
   private downloadGrant?: { url: string; expiresAt: number };
   private nativeCompanion = /Electron\//.test(navigator.userAgent);
@@ -133,7 +138,7 @@ class ExportPanel {
       : 'Complete keeps each included session’s full transcript in readable Markdown and projected JSON, plus available durable events. Only host-exposed reasoning can be exported.');
     this.historyControl.update({ checked: this.retainHistory, disabled: this.busy }); this.element('history-control').hidden = this.profile !== 'resume';
     for (const control of [this.estimate, this.exact]) control.update({ disabled: this.busy || !this.session || !this.directory });
-    this.cancel.update({ disabled: !this.busy });
+    this.cancel.update({ disabled: !this.busy || this.cancelRequested, loading: this.cancelRequested });
     this.companionControl.update({ disabled: this.busy });
     this.download.update({ disabled: !this.exportJob }); this.element('download-button').hidden = !this.nativeCompanion && !this.companionUrl;
     this.element('output-directory').hidden = this.nativeDestination;
@@ -148,9 +153,42 @@ class ExportPanel {
   }
 
   private begin(): void {
-    this.activeJob = undefined;
+    this.activeJob = undefined; this.cancelRequested = false; this.cancelWake = undefined;
     this.busy = true; this.resultPath = ''; this.element('result').hidden = true;
     this.text('error', ''); this.text('warnings', ''); this.text('status', 'Preparing export…'); this.refresh();
+  }
+
+  private finish(): void {
+    this.activeJob = undefined; this.busy = false; this.cancelRequested = false; this.cancelWake = undefined; this.refresh();
+  }
+
+  private reportCancelled(): void {
+    this.text('error', '');
+    this.text('status', 'Export cancelled. No new archive is expected; check the destination if writing had already started.');
+  }
+
+  /** Register a job and apply a Cancel that was clicked while the request was still in flight. */
+  private startJob(id: string, transfer: boolean): void {
+    this.activeJob = { id, transfer };
+    if (this.cancelRequested) void this.request(transfer ? '/transfer/cancel' : '/cancel', 'POST', { id }).catch(() => {});
+  }
+
+  /**
+   * Stop waiting for a service response as soon as Cancel is clicked. The
+   * original request keeps its own failure handling; onLate lets the panel
+   * cancel a job whose acknowledgement arrives after the local cancellation.
+   */
+  private raceCancel<T>(work: Promise<T>, onLate?: (value: T) => void): Promise<T> {
+    if (this.cancelRequested) return Promise.reject(new ExportCancelled());
+    return new Promise<T>((resolve, reject) => {
+      let settled = false;
+      const finish = (callback: () => void) => { if (settled) return; settled = true; this.cancelWake = undefined; callback(); };
+      this.cancelWake = () => finish(() => reject(new ExportCancelled()));
+      work.then(value => {
+        if (settled) { try { onLate?.(value); } catch { /* Best-effort late cancellation. */ } return; }
+        finish(() => resolve(value));
+      }, error => { if (!settled) finish(() => reject(error)); });
+    });
   }
 
   private async request(path: string, method: 'GET' | 'POST', data?: unknown, query?: Record<string, string>): Promise<RecordData> {
@@ -163,7 +201,8 @@ class ExportPanel {
 
   private async poll(id: string): Promise<JobStatus & RecordData> {
     for (;;) {
-      const job = await this.request('/job', 'GET', undefined, { id });
+      if (this.cancelRequested) throw new ExportCancelled();
+      const job = await this.raceCancel(this.request('/job', 'GET', undefined, { id }));
       if (job.state === 'failed') throw new Error(job.error ?? 'The operation failed.');
       if (job.state === 'ready') return job as JobStatus & RecordData;
       this.text('status', String(job.progress ?? 'Working…'));
@@ -180,15 +219,17 @@ class ExportPanel {
     if (this.preview) {
       const preview = this.preview, selected = [...this.selected]; this.begin();
       try { await this.exportPrepared(preview.id, preview.target, this.includeFiles, selected); this.clearPreview(); }
-      catch (error) { this.text('error', error instanceof Error ? error.message : 'Export failed.'); }
-      finally { this.activeJob = undefined; this.busy = false; this.refresh(); }
+      catch (error) { if (error instanceof ExportCancelled) this.reportCancelled(); else this.text('error', error instanceof Error ? error.message : 'Export failed.'); }
+      finally { this.finish(); }
       return;
     }
     const target = this.target(), epoch = this.epoch, includeFiles = this.includeFiles;
     this.clearPreview(); this.begin();
     try {
-      const started = await this.requestPreparation(target, includeFiles);
-      this.activeJob = { id: started.id, transfer: false };
+      const started = await this.raceCancel(this.requestPreparation(target, includeFiles), late => {
+        void this.request('/cancel', 'POST', { id: late.id }).catch(() => {});
+      });
+      this.startJob(started.id, false);
       const ready = await this.poll(started.id);
       if (includeFiles) {
         if (epoch !== this.epoch) { this.text('status', 'The previous session was prepared. Review files again for the newly selected session.'); return; }
@@ -196,8 +237,11 @@ class ExportPanel {
         this.element('inventory').hidden = false;
         this.text('status', `${ready.prepared!.assetCount ?? 0} referenced local file(s). Select files, then create the archive.`);
       } else await this.exportPrepared(ready.prepared!.id, target, false, []);
-    } catch (error) { this.text('error', error instanceof Error ? error.message : 'Export preparation failed.'); }
-    finally { this.activeJob = undefined; this.busy = false; this.refresh(); }
+    } catch (error) {
+      if (error instanceof ExportCancelled) this.reportCancelled();
+      else this.text('error', error instanceof Error ? error.message : 'Export preparation failed.');
+    }
+    finally { this.finish(); }
   }
 
   private async loadMore(): Promise<void> {
@@ -222,16 +266,19 @@ class ExportPanel {
     const preview = this.preview, selected = [...this.selected];
     this.begin();
     try { await this.exportPrepared(preview.id, { ...preview.target }, true, selected); this.clearPreview(); }
-    catch (error) { this.text('error', error instanceof Error ? error.message : 'Archive creation failed.'); }
-    finally { this.busy = false; this.refresh(); }
+    catch (error) { if (error instanceof ExportCancelled) this.reportCancelled(); else this.text('error', error instanceof Error ? error.message : 'Archive creation failed.'); }
+    finally { this.finish(); }
   }
 
   private async exportPrepared(preparedID: string, target: ExportTarget, includeFiles: boolean, selectedAssetIDs: string[]): Promise<void> {
     const epoch = this.epoch, outputDirectory = this.outputDirectory;
     let destinationID: string | undefined;
     if (this.nativeDestination) {
-      const started = await this.request('/destination', 'POST', { preparedID });
+      const started = await this.raceCancel(this.request('/destination', 'POST', { preparedID }), late => {
+        void this.request('/destination/cancel', 'POST', { id: late.id }).catch(() => {});
+      });
       this.destinationJob = started.id;
+      if (this.cancelRequested) void this.request('/destination/cancel', 'POST', { id: started.id }).catch(() => {});
       try {
         if (epoch !== this.epoch) await this.request('/destination/cancel', 'POST', { id: started.id });
         const destination = await this.poll(started.id);
@@ -246,8 +293,10 @@ class ExportPanel {
         throw error;
       } finally { this.destinationJob = ''; }
     }
-    const started = await this.request('/export', 'POST', { preparedID, destinationID, options: { includeFiles, selectedAssetIDs, outputDirectory: outputDirectory || undefined } });
-    this.activeJob = { id: started.id, transfer: false };
+    const started = await this.raceCancel(this.request('/export', 'POST', { preparedID, destinationID, options: { includeFiles, selectedAssetIDs, outputDirectory: outputDirectory || undefined } }), late => {
+      void this.request('/cancel', 'POST', { id: late.id }).catch(() => {});
+    });
+    this.startJob(started.id, false);
     const result = await this.poll(started.id);
     this.exportJob = started.id; this.downloadGrant = undefined;
     this.resultPath = result.path ?? ''; this.text('result-path', this.resultPath); this.element('result').hidden = false;
@@ -266,17 +315,22 @@ class ExportPanel {
     const epoch = this.epoch; this.begin();
     try {
       if (!this.preview) {
-        const started = await this.requestPreparation(this.target(), this.includeFiles);
-        this.activeJob = { id: started.id, transfer: false };
+        const started = await this.raceCancel(this.requestPreparation(this.target(), this.includeFiles), late => {
+          void this.request('/cancel', 'POST', { id: late.id }).catch(() => {});
+        });
+        this.startJob(started.id, false);
         const ready = await this.poll(started.id);
         if (epoch !== this.epoch) return;
         this.preview = ready.prepared!;
         if (this.includeFiles) { this.next = 0; await this.loadMore(); this.element('inventory').hidden = false; }
       }
-      const started = await this.request('/size', 'POST', { preparedID: this.preview.id, options: { includeFiles: this.includeFiles, selectedAssetIDs: [...this.selected] }, exact });
-      this.activeJob = { id: started.id, transfer: true };
+      const started = await this.raceCancel(this.request('/size', 'POST', { preparedID: this.preview.id, options: { includeFiles: this.includeFiles, selectedAssetIDs: [...this.selected] }, exact }), late => {
+        void this.request('/transfer/cancel', 'POST', { id: late.id }).catch(() => {});
+      });
+      this.startJob(started.id, true);
       for (;;) {
-        const job = await this.request('/transfer/job', 'GET', undefined, { id: started.id });
+        if (this.cancelRequested) throw new ExportCancelled();
+        const job = await this.raceCancel(this.request('/transfer/job', 'GET', undefined, { id: started.id }));
         if (['failed', 'cancelled'].includes(job.state)) throw new Error(job.error ?? job.progress);
         if (job.state === 'ready') {
           if (epoch !== this.epoch) { this.text('status', 'The size preview belongs to the previously selected session. Preview again for the current session.'); return; }
@@ -287,14 +341,25 @@ class ExportPanel {
         }
         this.text('status', job.progress); await new Promise(resolve => setTimeout(resolve, 250));
       }
-    } catch (error) { this.text('error', error instanceof Error ? error.message : 'Size preview failed.'); }
-    finally { this.activeJob = undefined; this.busy = false; this.refresh(); }
+    } catch (error) { if (error instanceof ExportCancelled) this.reportCancelled(); else this.text('error', error instanceof Error ? error.message : 'Size preview failed.'); }
+    finally { this.finish(); }
   }
   private async cancelJob() {
+    if (!this.busy || this.cancelRequested) return;
+    this.cancelRequested = true;
+    this.refresh();
+    this.text('status', 'Cancelling export…');
+    // Stop an in-flight poll before sending the request. The button must work
+    // even when the service or host bridge is itself unresponsive.
+    this.cancelWake?.();
     try {
       if (this.destinationJob) await this.request('/destination/cancel', 'POST', { id: this.destinationJob });
       else if (this.activeJob) await this.request(this.activeJob.transfer ? '/transfer/cancel' : '/cancel', 'POST', { id: this.activeJob.id });
-    } catch (error) { this.text('error', error instanceof Error ? error.message : 'Cancellation failed.'); }
+    } catch {
+      // The local cancellation stands; a failed acknowledgement must not
+      // resurrect a running UI. A late job ID still receives a best-effort
+      // cancel from startJob(), raceCancel() or the destination callback.
+    }
   }
 }
 

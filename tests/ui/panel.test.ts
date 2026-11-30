@@ -192,6 +192,22 @@ test('the real SDK export panel', { timeout: 45000 }, async t => {
     assert.equal(targets.at(-2), 'ses_root'); assert.equal(targets.at(-1), 'ses_other');
     assert.equal(await frame.getByRole('checkbox', { name: /^Include generated-image\.png/ }).count(), 0);
     assert.ok(!(await page.evaluate(() => (window as any).calls)).includes('generate'));
+    // A Cancel click must stop the panel immediately even while the service's
+    // capture is blocked and cannot acknowledge the abort yet.
+    blocked = true; gate = new Promise(resolve => release = resolve); observation = new Promise(resolve => observed = resolve);
+    const exportsBeforeCancel = seen.filter(path => path === '/export').length;
+    await frame.getByRole('button', { name: 'Export session', exact: true }).click();
+    await observation;
+    const exportCancel = frame.locator('#cancel-button button');
+    await exportCancel.click();
+    await frame.getByRole('status').filter({ hasText: /cancelled/i }).waitFor({ timeout: 3000 });
+    assert.equal(await frame.getByRole('button', { name: 'Export session', exact: true }).isDisabled(), false);
+    assert.equal(await exportCancel.isDisabled(), true);
+    for (let attempt = 0; attempt < 100 && !seen.includes('/cancel'); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.ok(seen.includes('/cancel'), `Cancel must reach the service; routes: ${seen.join(', ')}`);
+    assert.equal(seen.filter(path => path === '/export').length, exportsBeforeCancel, 'A cancelled preparation must not start an archive export');
+    release(); blocked = false;
+    await frame.getByRole('button', { name: 'Export session', exact: true }).waitFor();
     assert.deepEqual(errors, []);
     await page.screenshot({ path: join(root, 'panel-desktop.png'), fullPage: true });
     await page.setViewportSize({ width: 360, height: 840 });

@@ -86,11 +86,20 @@ export class Exporter {
       return new ArchiveWriter().write(item.capture, assets, frozen, directory);
     };
     void create().then(result => {
+      // A cancellation can win the race with the writer. It must not be
+      // replaced later by a success that arrived after the user stopped it.
+      if (controller.signal.aborted) return;
       Object.assign(job, result, { state: 'ready', progress: 'Archive saved' });
     }).catch(error => {
+      if (controller.signal.aborted) {
+        // cancel() already made the job observable. Keep that outcome even if
+        // the writer reports a secondary abort error after unwinding.
+        Object.assign(job, { state: 'failed', progress: 'Export cancelled', error: 'Export cancelled; source sessions and files were not changed.' });
+        return;
+      }
       const code = typeof error?.code === 'string' && /^[A-Z0-9_]+$/.test(error.code) ? ` (${error.code})` : '';
       const changedSelection = error instanceof Error && error.message === 'A selected file changed after preparation. Review the files again.';
-      Object.assign(job, { state: 'failed', progress: controller.signal.aborted ? 'Export cancelled' : 'Export failed', error: controller.signal.aborted ? 'Export cancelled; source sessions and files were not changed.' : changedSelection ? error.message : `Archive creation failed${code}. Check local permissions and disk space; incomplete staging files were retained.` });
+      Object.assign(job, { state: 'failed', progress: 'Export failed', error: changedSelection ? error.message : `Archive creation failed${code}. Check local permissions and disk space; incomplete staging files were retained.` });
     }).finally(() => this.controllers.delete(job.id));
     return { ...job };
   }
@@ -103,10 +112,13 @@ export class Exporter {
 
   target(id: string): ExportTarget { return { ...this.preparation(id).preview.target }; }
 
-  cancel(id: string): void {
-    const controller = this.controllers.get(id);
-    if (!controller) throw new Error('This export job is not running.');
+  /** Mark first, then abort: the panel must see Cancel even if the writer unwinds slowly. */
+  cancel(id: string): boolean {
+    const job = this.jobs.get(id), controller = this.controllers.get(id);
+    if (!job || job.state !== 'running' || !controller) return false;
+    Object.assign(job, { state: 'failed', progress: 'Export cancelled', error: 'Export cancelled; source sessions and files were not changed.' });
     controller.abort();
+    return true;
   }
   close(): void { for (const controller of this.controllers.values()) controller.abort(); }
 
