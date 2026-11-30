@@ -25,11 +25,11 @@ SOFTWARE.
 */
 "use strict";
 (() => {
-  // node_modules/@openchamber/sdk/dist/api-version.js
+  // ../../node_modules/@openchamber/sdk/dist/api-version.js
   var OPENCHAMBER_SDK_CHANNEL = "openchamber.sdk";
   var OPENCHAMBER_SDK_API_VERSION = 1;
 
-  // node_modules/@openchamber/sdk/dist/scrollbar-style.js
+  // ../../node_modules/@openchamber/sdk/dist/scrollbar-style.js
   var GUEST_SCROLLING_ATTRIBUTE = "data-oc-scrolling";
   var GUEST_SCROLLBAR_CSS = `
 :root {
@@ -89,15 +89,15 @@ SOFTWARE.
   }
   var GUEST_SCROLLBAR_SCRIPT = `(${installGuestScrollbarActivity.toString()})(document);`;
 
-  // node_modules/@openchamber/sdk/dist/workspace.js
+  // ../../node_modules/@openchamber/sdk/dist/workspace.js
   var GUEST_STORAGE_KEY_MAX = 128;
   var GUEST_STORAGE_VALUE_BYTES = 65536;
 
-  // node_modules/@openchamber/sdk/dist/shells.js
+  // ../../node_modules/@openchamber/sdk/dist/shells.js
   var GUEST_SHELL_ID_MAX = 128;
   var GUEST_SHELL_OUTPUT_TAIL_MAX = 65536;
 
-  // node_modules/@openchamber/sdk/dist/status-controls.js
+  // ../../node_modules/@openchamber/sdk/dist/status-controls.js
   var GUEST_STATUS_CONTROLS_MAX = 4;
   var GUEST_STATUS_CONTROL_ID = /^[a-z][a-z0-9-]{0,39}$/;
   var GUEST_STATUS_CONTROL_LABEL_MAX = 60;
@@ -140,12 +140,12 @@ SOFTWARE.
     return true;
   };
 
-  // node_modules/@openchamber/sdk/dist/manifest.js
+  // ../../node_modules/@openchamber/sdk/dist/manifest.js
   var GUEST_PROVIDER_LOGO_BYTES_MAX = 1024 * 1024;
   var TRACKER_URL_TOKENS = ["{id}", "{segment}", "{segments+}"];
   var TRACKER_URL_TOKEN_SET = new Set(TRACKER_URL_TOKENS);
 
-  // node_modules/@openchamber/sdk/dist/session-events.js
+  // ../../node_modules/@openchamber/sdk/dist/session-events.js
   var GUEST_SESSION_EVENT_TYPES = [
     "turn-finished",
     "turn-failed",
@@ -159,11 +159,11 @@ SOFTWARE.
   var SESSION_EVENTS_IDLE_MS = 10 * 6e4;
   var EVENT_TYPES = new Set(GUEST_SESSION_EVENT_TYPES);
 
-  // node_modules/@openchamber/sdk/dist/service-host.js
+  // ../../node_modules/@openchamber/sdk/dist/service-host.js
   var SERVICE_SCHEDULE_IDLE_MS = 10 * 6e4;
   var MENTIONS_IDLE_MS = 10 * 6e4;
 
-  // node_modules/@openchamber/sdk/dist/file-editor.js
+  // ../../node_modules/@openchamber/sdk/dist/file-editor.js
   var GUEST_FILE_EDITOR_CONTENT_MAX = 2e7;
   var GUEST_FILE_EDITOR_VERSION_MAX = 256;
   var fileEditorPayloadSize = (value) => "bytes" in value ? value.bytes.byteLength : value.content.length;
@@ -182,7 +182,7 @@ SOFTWARE.
     return true;
   };
 
-  // node_modules/@openchamber/sdk/dist/popover.js
+  // ../../node_modules/@openchamber/sdk/dist/popover.js
   var GUEST_POPOVER_ID = /^[A-Za-z0-9_-]{1,80}$/;
   var GUEST_POPOVER_COORDINATE_MAX = 1e5;
   var GUEST_POPOVER_WIDTH_MIN = 160;
@@ -225,7 +225,7 @@ SOFTWARE.
     }
   };
 
-  // node_modules/@openchamber/sdk/dist/contract.js
+  // ../../node_modules/@openchamber/sdk/dist/contract.js
   var GUEST_BLOCK_ANSWER_MAX = 2e3;
   var GUEST_FILE_STAT_KINDS = ["file", "directory", "other", "missing"];
   var isStartSessionResult = (value) => Boolean(value && "sessionId" in value);
@@ -443,7 +443,7 @@ SOFTWARE.
     return wire;
   };
 
-  // node_modules/@openchamber/sdk/dist/host.js
+  // ../../node_modules/@openchamber/sdk/dist/host.js
   var isKeyEvent = (event) => "key" in event && "metaKey" in event && "ctrlKey" in event;
   var isSaveShortcut = (event) => (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s";
   var HostRequestError = class extends Error {
@@ -1435,7 +1435,7 @@ SOFTWARE.
     };
   };
 
-  // node_modules/@openchamber/sdk/dist/service-providers.js
+  // ../../node_modules/@openchamber/sdk/dist/service-providers.js
   var BROWSER_CONTROL_ACTIONS = [
     "browser.open",
     "browser.snapshot",
@@ -1457,11 +1457,11 @@ SOFTWARE.
   var TRACKER_PROVIDER_IDLE_MS = 10 * 6e4;
   var QUOTA_PROVIDER_IDLE_MS = 10 * 6e4;
 
-  // node_modules/@openchamber/sdk/dist/service-surface.js
+  // ../../node_modules/@openchamber/sdk/dist/service-surface.js
   var SURFACE_CONTROLLERS = ["none", "agent", "user"];
   var CONTROLLERS = new Set(SURFACE_CONTROLLERS);
 
-  // node_modules/@openchamber/sdk/dist/ui/theme.js
+  // ../../node_modules/@openchamber/sdk/dist/ui/theme.js
   var TOKEN_VARS = [
     ["--oc-bg", "background"],
     ["--oc-elevated", "elevated"],
@@ -1551,7 +1551,7 @@ SOFTWARE.
     }
   };
 
-  // node_modules/@openchamber/sdk/dist/ui/style.js
+  // ../../node_modules/@openchamber/sdk/dist/ui/style.js
   var OC_ALIAS = {
     "surface-background": "bg",
     "surface-elevated": "elevated",
@@ -1862,7 +1862,7 @@ ${GUEST_SCROLLBAR_CSS}
 ${UI_SIZE_CSS}
 ${GUEST_UI_LOOK_CSS}`;
 
-  // node_modules/@openchamber/sdk/dist/ui/dom.js
+  // ../../node_modules/@openchamber/sdk/dist/ui/dom.js
   var STYLE_ID = "oc-sdk-ui-style";
   var clearNode = (node) => {
     while (node.firstChild) {
@@ -1921,7 +1921,7 @@ ${GUEST_UI_LOOK_CSS}`;
     };
   };
 
-  // node_modules/@openchamber/sdk/dist/ui/button.js
+  // ../../node_modules/@openchamber/sdk/dist/ui/button.js
   var ring = () => {
     const spinner = document.createElement("span");
     spinner.className = "oc-sdk-spinner-ring";
@@ -1969,7 +1969,7 @@ ${GUEST_UI_LOOK_CSS}`;
     };
   };
 
-  // node_modules/@openchamber/sdk/dist/ui/field.js
+  // ../../node_modules/@openchamber/sdk/dist/ui/field.js
   var mountTextField = (root, initial) => {
     ensureStyle(UI_CSS);
     let props = initial;
@@ -2017,7 +2017,7 @@ ${GUEST_UI_LOOK_CSS}`;
     };
   };
 
-  // node_modules/@openchamber/sdk/dist/ui/icons.js
+  // ../../node_modules/@openchamber/sdk/dist/ui/icons.js
   var SVG_NS = "http://www.w3.org/2000/svg";
   var ICON_PATH = {
     search: "M18.031 16.617l4.283 4.282-1.415 1.415-4.282-4.283A8.96 8.96 0 0 1 11 20c-4.968 0-9-4.032-9-9s4.032-9 9-9 9 4.032 9 9a8.96 8.96 0 0 1-1.969 5.617zm-2.006-.742A6.977 6.977 0 0 0 18 11c0-3.868-3.133-7-7-7-3.868 0-7 3.132-7 7 0 3.867 3.132 7 7 7a6.977 6.977 0 0 0 4.875-1.975l.15-.15z",
@@ -2043,7 +2043,7 @@ ${GUEST_UI_LOOK_CSS}`;
     return node;
   };
 
-  // node_modules/@openchamber/sdk/dist/ui/navigation.js
+  // ../../node_modules/@openchamber/sdk/dist/ui/navigation.js
   var navigationKey = (event, axis = "vertical") => {
     const [next, previous] = axis === "vertical" ? ["ArrowDown", "ArrowUp"] : ["ArrowRight", "ArrowLeft"];
     if (event.key === next || event.ctrlKey && event.key.toLowerCase() === "n")
@@ -2077,7 +2077,7 @@ ${GUEST_UI_LOOK_CSS}`;
     return target?.id ?? null;
   };
 
-  // node_modules/@openchamber/sdk/dist/ui/option.js
+  // ../../node_modules/@openchamber/sdk/dist/ui/option.js
   var optionId = (uid, id) => `${uid}-${id ?? ""}`;
   var createOption = (uid, role, spec, on) => {
     const node = button("oc-sdk-option");
@@ -2118,7 +2118,7 @@ ${GUEST_UI_LOOK_CSS}`;
     container.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
   };
 
-  // node_modules/@openchamber/sdk/dist/ui/popup.js
+  // ../../node_modules/@openchamber/sdk/dist/ui/popup.js
   var placePopup = (popup, trigger) => {
     const rect = trigger.getBoundingClientRect();
     popup.style.minWidth = `${Math.round(rect.width)}px`;
@@ -2157,7 +2157,7 @@ ${GUEST_UI_LOOK_CSS}`;
     };
   };
 
-  // node_modules/@openchamber/sdk/dist/ui/select.js
+  // ../../node_modules/@openchamber/sdk/dist/ui/select.js
   var filterSelectOptions = (options, query) => {
     const needle = query.trim().toLowerCase();
     if (!needle) {
@@ -2314,7 +2314,7 @@ ${GUEST_UI_LOOK_CSS}`;
     };
   };
 
-  // node_modules/@openchamber/sdk/dist/ui/checkbox.js
+  // ../../node_modules/@openchamber/sdk/dist/ui/checkbox.js
   var mountToggle = (root, initial, role) => {
     ensureStyle(UI_CSS);
     let props = initial;
@@ -2611,6 +2611,11 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
   };
 
   // src/panel.ts
+  var ExportCancelled = class extends Error {
+    constructor() {
+      super("Export cancelled.");
+    }
+  };
   var ExportPanel = class {
     constructor(host) {
       this.host = host;
@@ -2624,7 +2629,7 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
       <p id="destination-note" class="muted small"></p><div id="output-directory"></div>
       <div class="buttons"><span id="export-button"></span><span id="estimate-button"></span><span id="exact-button"></span><span id="cancel-button"></span></div><p id="size-preview" class="small"></p>
       <section id="inventory" hidden><h2>Review local files</h2><p class="muted small">Select files explicitly. Limits: 100 MiB per file, 500 MiB in total. Symbolic links and remote resources are not collected.</p><div id="asset-list"></div><div class="buttons"><span id="more-button"></span><span id="create-button"></span></div></section>
-      <p id="status" role="status" aria-live="polite"></p><p id="error" role="alert"></p>
+      <p id="status" role="status" aria-live="polite"></p><p id="export-warning" class="small warning" hidden>Do not switch to another session or this will cancel the current export.</p><p id="error" role="alert"></p>
       <section id="result" hidden><h2>Saved archive</h2><code id="result-path"></code><div class="buttons"><span id="copy-button"></span><span id="files-button"></span><span id="download-button"></span></div><p class="muted small">Use Files to download this ZIP, or move it with another tool. Navigate to the directory shown above if needed.</p></section>
       <details><summary>Optional private companion endpoint</summary><div id="companion-url"></div><p class="small muted">Only use a private HTTPS URL you control, ending in /companion. Its proxy must already route to this service; this setting does not configure networking. Desktop can use its existing loopback tunnel without this setting.</p></details>
       <p id="warnings" class="small warning"></p>
@@ -2723,6 +2728,9 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
     download;
     files;
     activeJob;
+    cancelRequested = false;
+    cancelReason = "";
+    cancelWake;
     exportJob = "";
     downloadGrant;
     nativeCompanion = /Electron\//.test(navigator.userAgent);
@@ -2736,7 +2744,8 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
     }
     context(directory, session) {
       if (directory !== this.directory || session?.id !== this.session?.id) {
-        if (this.destinationJob) void this.request("/destination/cancel", "POST", { id: this.destinationJob }).catch(() => {
+        if (this.busy) void this.cancelActive("The selected session changed; the export was cancelled. No new archive is expected.");
+        else if (this.destinationJob) void this.request("/destination/cancel", "POST", { id: this.destinationJob }).catch(() => {
         });
         this.epoch++;
         this.includeFiles = false;
@@ -2769,7 +2778,8 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
       this.historyControl.update({ checked: this.retainHistory, disabled: this.busy });
       this.element("history-control").hidden = this.profile !== "resume";
       for (const control of [this.estimate, this.exact]) control.update({ disabled: this.busy || !this.session || !this.directory });
-      this.cancel.update({ disabled: !this.busy });
+      this.cancel.update({ disabled: !this.busy || this.cancelRequested, loading: this.cancelRequested });
+      this.element("export-warning").hidden = !this.busy || this.cancelRequested;
       this.companionControl.update({ disabled: this.busy });
       this.download.update({ disabled: !this.exportJob });
       this.element("download-button").hidden = !this.nativeCompanion && !this.companionUrl;
@@ -2788,6 +2798,9 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
     }
     begin() {
       this.activeJob = void 0;
+      this.cancelRequested = false;
+      this.cancelReason = "";
+      this.cancelWake = void 0;
       this.busy = true;
       this.resultPath = "";
       this.element("result").hidden = true;
@@ -2795,6 +2808,54 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
       this.text("warnings", "");
       this.text("status", "Preparing export\u2026");
       this.refresh();
+    }
+    finish() {
+      this.activeJob = void 0;
+      this.busy = false;
+      this.cancelRequested = false;
+      this.cancelReason = "";
+      this.cancelWake = void 0;
+      this.refresh();
+    }
+    reportCancelled() {
+      this.text("error", "");
+      this.text("status", this.cancelReason || "Export cancelled. No new archive is expected; check the destination if writing had already started.");
+    }
+    /** Register a job and apply a Cancel that was clicked while the request was still in flight. */
+    startJob(id, transfer) {
+      this.activeJob = { id, transfer };
+      if (this.cancelRequested) void this.request(transfer ? "/transfer/cancel" : "/cancel", "POST", { id }).catch(() => {
+      });
+    }
+    /**
+     * Stop waiting for a service response as soon as Cancel is clicked. The
+     * original request keeps its own failure handling; onLate lets the panel
+     * cancel a job whose acknowledgement arrives after the local cancellation.
+     */
+    raceCancel(work, onLate) {
+      if (this.cancelRequested) return Promise.reject(new ExportCancelled());
+      return new Promise((resolve, reject) => {
+        let settled = false;
+        const finish = (callback) => {
+          if (settled) return;
+          settled = true;
+          this.cancelWake = void 0;
+          callback();
+        };
+        this.cancelWake = () => finish(() => reject(new ExportCancelled()));
+        work.then((value) => {
+          if (settled) {
+            try {
+              onLate?.(value);
+            } catch {
+            }
+            return;
+          }
+          finish(() => resolve(value));
+        }, (error) => {
+          if (!settled) finish(() => reject(error));
+        });
+      });
     }
     async request(path, method, data, query) {
       const response = await this.host.serviceRequest({ path, method, query, ...data === void 0 ? {} : { body: JSON.stringify(data) } });
@@ -2809,7 +2870,8 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
     }
     async poll(id) {
       for (; ; ) {
-        const job = await this.request("/job", "GET", void 0, { id });
+        if (this.cancelRequested) throw new ExportCancelled();
+        const job = await this.raceCancel(this.request("/job", "GET", void 0, { id }));
         if (job.state === "failed") throw new Error(job.error ?? "The operation failed.");
         if (job.state === "ready") return job;
         this.text("status", String(job.progress ?? "Working\u2026"));
@@ -2828,11 +2890,10 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
           await this.exportPrepared(preview.id, preview.target, this.includeFiles, selected);
           this.clearPreview();
         } catch (error) {
-          this.text("error", error instanceof Error ? error.message : "Export failed.");
+          if (error instanceof ExportCancelled) this.reportCancelled();
+          else this.text("error", error instanceof Error ? error.message : "Export failed.");
         } finally {
-          this.activeJob = void 0;
-          this.busy = false;
-          this.refresh();
+          this.finish();
         }
         return;
       }
@@ -2840,8 +2901,11 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
       this.clearPreview();
       this.begin();
       try {
-        const started = await this.requestPreparation(target, includeFiles);
-        this.activeJob = { id: started.id, transfer: false };
+        const started = await this.raceCancel(this.requestPreparation(target, includeFiles), (late) => {
+          void this.request("/cancel", "POST", { id: late.id }).catch(() => {
+          });
+        });
+        this.startJob(started.id, false);
         const ready = await this.poll(started.id);
         if (includeFiles) {
           if (epoch !== this.epoch) {
@@ -2855,11 +2919,10 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
           this.text("status", `${ready.prepared.assetCount ?? 0} referenced local file(s). Select files, then create the archive.`);
         } else await this.exportPrepared(ready.prepared.id, target, false, []);
       } catch (error) {
-        this.text("error", error instanceof Error ? error.message : "Export preparation failed.");
+        if (error instanceof ExportCancelled) this.reportCancelled();
+        else this.text("error", error instanceof Error ? error.message : "Export preparation failed.");
       } finally {
-        this.activeJob = void 0;
-        this.busy = false;
-        this.refresh();
+        this.finish();
       }
     }
     async loadMore() {
@@ -2896,18 +2959,23 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
         await this.exportPrepared(preview.id, { ...preview.target }, true, selected);
         this.clearPreview();
       } catch (error) {
-        this.text("error", error instanceof Error ? error.message : "Archive creation failed.");
+        if (error instanceof ExportCancelled) this.reportCancelled();
+        else this.text("error", error instanceof Error ? error.message : "Archive creation failed.");
       } finally {
-        this.busy = false;
-        this.refresh();
+        this.finish();
       }
     }
     async exportPrepared(preparedID, target, includeFiles, selectedAssetIDs) {
       const epoch = this.epoch, outputDirectory = this.outputDirectory;
       let destinationID;
       if (this.nativeDestination) {
-        const started2 = await this.request("/destination", "POST", { preparedID });
+        const started2 = await this.raceCancel(this.request("/destination", "POST", { preparedID }), (late) => {
+          void this.request("/destination/cancel", "POST", { id: late.id }).catch(() => {
+          });
+        });
         this.destinationJob = started2.id;
+        if (this.cancelRequested) void this.request("/destination/cancel", "POST", { id: started2.id }).catch(() => {
+        });
         try {
           if (epoch !== this.epoch) await this.request("/destination/cancel", "POST", { id: started2.id });
           const destination = await this.poll(started2.id);
@@ -2929,8 +2997,11 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
           this.destinationJob = "";
         }
       }
-      const started = await this.request("/export", "POST", { preparedID, destinationID, options: { includeFiles, selectedAssetIDs, outputDirectory: outputDirectory || void 0 } });
-      this.activeJob = { id: started.id, transfer: false };
+      const started = await this.raceCancel(this.request("/export", "POST", { preparedID, destinationID, options: { includeFiles, selectedAssetIDs, outputDirectory: outputDirectory || void 0 } }), (late) => {
+        void this.request("/cancel", "POST", { id: late.id }).catch(() => {
+        });
+      });
+      this.startJob(started.id, false);
       const result = await this.poll(started.id);
       this.exportJob = started.id;
       this.downloadGrant = void 0;
@@ -2953,8 +3024,11 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
       this.begin();
       try {
         if (!this.preview) {
-          const started2 = await this.requestPreparation(this.target(), this.includeFiles);
-          this.activeJob = { id: started2.id, transfer: false };
+          const started2 = await this.raceCancel(this.requestPreparation(this.target(), this.includeFiles), (late) => {
+            void this.request("/cancel", "POST", { id: late.id }).catch(() => {
+            });
+          });
+          this.startJob(started2.id, false);
           const ready = await this.poll(started2.id);
           if (epoch !== this.epoch) return;
           this.preview = ready.prepared;
@@ -2964,10 +3038,14 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
             this.element("inventory").hidden = false;
           }
         }
-        const started = await this.request("/size", "POST", { preparedID: this.preview.id, options: { includeFiles: this.includeFiles, selectedAssetIDs: [...this.selected] }, exact });
-        this.activeJob = { id: started.id, transfer: true };
+        const started = await this.raceCancel(this.request("/size", "POST", { preparedID: this.preview.id, options: { includeFiles: this.includeFiles, selectedAssetIDs: [...this.selected] }, exact }), (late) => {
+          void this.request("/transfer/cancel", "POST", { id: late.id }).catch(() => {
+          });
+        });
+        this.startJob(started.id, true);
         for (; ; ) {
-          const job = await this.request("/transfer/job", "GET", void 0, { id: started.id });
+          if (this.cancelRequested) throw new ExportCancelled();
+          const job = await this.raceCancel(this.request("/transfer/job", "GET", void 0, { id: started.id }));
           if (["failed", "cancelled"].includes(job.state)) throw new Error(job.error ?? job.progress);
           if (job.state === "ready") {
             if (epoch !== this.epoch) {
@@ -2984,19 +3062,26 @@ ${preview.sessionCount} session(s), ${preview.messageCount} message(s), ${previe
           await new Promise((resolve) => setTimeout(resolve, 250));
         }
       } catch (error) {
-        this.text("error", error instanceof Error ? error.message : "Size preview failed.");
+        if (error instanceof ExportCancelled) this.reportCancelled();
+        else this.text("error", error instanceof Error ? error.message : "Size preview failed.");
       } finally {
-        this.activeJob = void 0;
-        this.busy = false;
-        this.refresh();
+        this.finish();
       }
     }
-    async cancelJob() {
+    cancelJob() {
+      void this.cancelActive("Export cancelled. No new archive is expected; check the destination if writing had already started.");
+    }
+    async cancelActive(reason) {
+      if (!this.busy || this.cancelRequested) return;
+      this.cancelRequested = true;
+      this.cancelReason = reason;
+      this.refresh();
+      this.text("status", "Cancelling export\u2026");
+      this.cancelWake?.();
       try {
         if (this.destinationJob) await this.request("/destination/cancel", "POST", { id: this.destinationJob });
         else if (this.activeJob) await this.request(this.activeJob.transfer ? "/transfer/cancel" : "/cancel", "POST", { id: this.activeJob.id });
-      } catch (error) {
-        this.text("error", error instanceof Error ? error.message : "Cancellation failed.");
+      } catch {
       }
     }
   };

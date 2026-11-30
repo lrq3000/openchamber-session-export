@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.6
+
+- Cancel the active export when the selected session changes instead of leaving a background job that the panel cannot recall, and show the session-switch warning while an export is active.
+
+## 0.5.5
+
+- Exports of a running session now save the recorded transcript instead of waiting for the current turn; the optional durable log is skipped for active sessions, optional context/instruction reads are bounded, and subagent sessions follow the same rule.
+- Cancel now stops the panel immediately and makes the cancelled preparation or archive job observable before the underlying capture or writer unwinds.
+
 ## 0.5.4
 
 - Documented recovery from Windows Git update failures.
@@ -43,4 +52,4 @@
 
 - Added disk-backed export and Windows Save As.
 
-Project metadata records creation on `2026-11-07` and was last updated on `2026-11-24`. The package manifests, lockfile, and runtime labels share the same version.
+Project metadata records creation on `2026-11-07` and was last updated on `2026-11-30`. The package manifests, lockfile, and runtime labels share the same version.

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import { SessionSource } from '../src/opencode.js';
+import { createServer, type ServerResponse } from 'node:http';
+import { SessionSource, OPTIONAL_EVIDENCE_TIMEOUT_MS, optionalWithin } from '../src/opencode.js';
 import { capture, materialize } from './fixtures.js';
 
 export async function fixtureServer(handler: (path: URL) => unknown) {
@@ -17,7 +17,25 @@ export async function fixtureServer(handler: (path: URL) => unknown) {
     } catch { res.writeHead(500); res.end(); }
   });
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-  return { url: `http://127.0.0.1:${(server.address() as any).port}`, calls, close: () => new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())) };
+  return { url: `http://127.0.0.1:${(server.address() as any).port}`, calls, close: () => new Promise<void>((resolve, reject) => { server.closeAllConnections(); server.close(error => error ? reject(error) : resolve()); }) };
+}
+
+/** Select routes may stream an SSE or chunked body that a bounded optional read must stop. */
+async function streamingFixture(handler: (url: URL, response: ServerResponse) => boolean | Promise<boolean>) {
+  const server = createServer(async (request, response) => {
+    if (request.method !== 'GET') { response.writeHead(405); response.end(); return; }
+    const url = new URL(request.url!, 'http://localhost');
+    if (await handler(url, response)) return;
+    const result = route(url);
+    if (result === undefined) { response.writeHead(404); response.end(); }
+    else if (typeof result === 'string') { response.setHeader('Content-Type', 'text/event-stream'); response.end(result); }
+    else { response.setHeader('Content-Type', 'application/json'); response.end(JSON.stringify(result)); }
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  return {
+    url: `http://127.0.0.1:${(server.address() as any).port}`,
+    close: () => new Promise<void>((resolve, reject) => { server.closeAllConnections(); server.close(error => error ? reject(error) : resolve()); }),
+  };
 }
 
 function route(url: URL): unknown {
@@ -143,6 +161,125 @@ test('distinguishes inactive false/null records from active state objects', asyn
       assert.equal(result.sessions[0].active, expected, `Activity value ${JSON.stringify(value)}`);
     } finally { await server.close(); }
   }
+});
+
+test('saves an active session without waiting for its optional durable log', async () => {
+  let logCalls = 0;
+  const server = await fixtureServer(url => {
+    if (url.pathname === '/api/session/active') return { data: { ses_root: { type: 'running' } } };
+    if (url.pathname.endsWith('/log')) { logCalls++; return 'data: {"type":"session.created","seq":1}\n\n'; }
+    return route(url);
+  });
+  try {
+    const result = await materialize(await new SessionSource({ url: server.url, version: '2.2.5' }, AbortSignal.timeout(2000)).capture(capture().target));
+    assert.equal(logCalls, 0, 'A running session must not start an optional stream that can wait for its turn');
+    assert.equal(result.sessions[0].log.available, false);
+    assert.match(result.sessions[0].log.error!, /running.*skipped/i);
+    assert.ok(result.warnings.some(text => /skipped.*running/i.test(text)));
+    assert.equal(result.sessions[0].messages.length, 2);
+  } finally { await server.close(); }
+});
+
+test('applies the active-log skip to subagent sessions while an idle parent still captures its log', async () => {
+  let rootLogs = 0, childLogs = 0;
+  const server = await fixtureServer(url => {
+    if (url.pathname === '/api/session/active') return { data: { ses_child: { type: 'running' } } };
+    if (url.pathname.endsWith('/log')) {
+      if (url.pathname.includes('ses_child')) { childLogs++; return 'data: {"type":"session.created","seq":1}\n\n'; }
+      rootLogs++; return 'data: {"type":"log.synced","seq":5}\n\n';
+    }
+    return route(url);
+  });
+  try {
+    const result = await materialize(await new SessionSource({ url: server.url, version: '2.2.5' }, AbortSignal.timeout(2000)).capture(capture().target, { includeSubagents: true }));
+    assert.equal(rootLogs, 1);
+    assert.equal(childLogs, 0);
+    assert.equal(result.sessions.find(session => session.info.id === 'ses_root')!.log.watermark, 5);
+    assert.equal(result.sessions.find(session => session.info.id === 'ses_child')!.log.available, false);
+  } finally { await server.close(); }
+});
+
+test('bounds an optional durable-log stream that keeps sending heartbeats', async context => {
+  const timer = globalThis.setTimeout;
+  // Only the optional-evidence deadline is accelerated; the 30 s socket idle
+  // timer must stay untouched to prove that heartbeats cannot outlast it.
+  context.mock.method(globalThis, 'setTimeout', ((callback: (...args: any[]) => void, delay?: number, ...args: any[]) => timer(callback, delay === OPTIONAL_EVIDENCE_TIMEOUT_MS ? 100 : delay, ...args)) as typeof setTimeout);
+  let logCalls = 0;
+  const server = await streamingFixture((url, response) => {
+    if (url.pathname === '/api/session/active') { response.writeHead(404); response.end(); return true; }
+    if (url.pathname.endsWith('/log')) {
+      logCalls++;
+      response.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      const heartbeat = setInterval(() => response.write(': keepalive\n\n'), 20);
+      response.once('close', () => clearInterval(heartbeat));
+      return true;
+    }
+    return false;
+  });
+  try {
+    const result = await materialize(await new SessionSource({ url: server.url, version: '2.2.5' }, AbortSignal.timeout(3000)).capture(capture().target));
+    assert.equal(logCalls, 1);
+    assert.equal(result.sessions[0].log.available, false);
+    assert.match(result.sessions[0].log.error!, /did not finish within/i);
+    assert.equal(result.sessions[0].messages.length, 2);
+  } finally { await server.close(); }
+});
+
+test('a user cancellation during an optional log read rejects instead of becoming a successful capture', async () => {
+  let reached!: () => void;
+  const logReached = new Promise<void>(resolve => reached = resolve);
+  const server = createServer((request, response) => {
+    const url = new URL(request.url!, 'http://localhost');
+    if (url.pathname.endsWith('/log')) { reached(); response.writeHead(200, { 'Content-Type': 'text/event-stream' }); return; }
+    const result = route(url);
+    if (result === undefined) { response.writeHead(404); response.end(); }
+    else { response.setHeader('Content-Type', 'application/json'); response.end(JSON.stringify(result)); }
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const controller = new AbortController();
+  try {
+    const pending = new SessionSource({ url: `http://127.0.0.1:${(server.address() as any).port}`, version: '2.2.5' }, controller.signal).capture(capture().target);
+    await Promise.race([logReached, new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error('The optional log was not reached')), 2000))]);
+    controller.abort();
+    await assert.rejects(pending, error => /abort|cancel/i.test(String(error)));
+  } finally {
+    controller.abort(); server.closeAllConnections();
+    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
+
+test('bounds optional context evidence and fails Resume quickly instead of waiting for the turn', async context => {
+  const timer = globalThis.setTimeout;
+  context.mock.method(globalThis, 'setTimeout', ((callback: (...args: any[]) => void, delay?: number, ...args: any[]) => timer(callback, delay === OPTIONAL_EVIDENCE_TIMEOUT_MS ? 100 : delay, ...args)) as typeof setTimeout);
+  const server = await streamingFixture((url, response) => {
+    if (url.pathname === '/api/session/active') { response.setHeader('Content-Type', 'application/json'); response.end(JSON.stringify({ data: { ses_root: { type: 'running' } } })); return true; }
+    if (url.pathname.endsWith('/context')) {
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      const heartbeat = setInterval(() => response.write(' '), 20);
+      response.once('close', () => clearInterval(heartbeat));
+      return true;
+    }
+    return false;
+  });
+  try {
+    const complete = await materialize(await new SessionSource({ url: server.url, version: '2.2.5' }, AbortSignal.timeout(3000)).capture(capture().target));
+    assert.equal(complete.sessions[0].messages.length, 2);
+    assert.ok(complete.warnings.some(text => /Effective context.*did not finish within/i.test(text)));
+    await assert.rejects(new SessionSource({ url: server.url, version: '2.2.5' }, AbortSignal.timeout(3000)).capture(capture().target, { profile: 'resume' }), /did not finish within|requires the approved bundled OpenCode plugin/i);
+  } finally { await server.close(); }
+});
+
+test('an optional read deadline stops waiting even when its work ignores abort', async () => {
+  const started = Date.now();
+  await assert.rejects(optionalWithin('Probe', () => new Promise<never>(() => {}), undefined, 50), /did not finish within/i);
+  assert.ok(Date.now() - started < 1000);
+});
+
+test('an optional read deadline preserves a real user cancellation', async () => {
+  const controller = new AbortController();
+  const pending = optionalWithin('Probe', signal => new Promise<never>((_resolve, reject) => signal?.addEventListener('abort', () => reject(signal.reason), { once: true })), controller.signal, 1000);
+  controller.abort();
+  await assert.rejects(pending, error => /abort|cancel/i.test(String(error)));
 });
 
 test('does not claim an available durable log without a valid watermark', async () => {

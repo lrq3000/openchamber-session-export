@@ -41,14 +41,27 @@ export function createService(token: string, source: { capture(target: ExportTar
         jobs.set(job.id, job);
         controllers.set(job.id, controller);
         void exporter.prepare(target, input.inspectFiles === true, { profile: input.profile, retainHistory: input.retainHistory, includeSubagents: input.includeSubagents === true, signal: controller.signal }).then(preview => {
+          if (controller.signal.aborted) return;
           Object.assign(job, { state: 'ready', progress: 'Evidence prepared', prepared: preview });
-        }).catch(error => { Object.assign(job, { state: 'failed', progress: controller.signal.aborted ? 'Preparation cancelled' : 'Preparation failed', error: safeError(error) }); }).finally(() => controllers.delete(job.id));
+        }).catch(error => {
+          const cancelled = controller.signal.aborted;
+          Object.assign(job, { state: 'failed', progress: cancelled ? 'Preparation cancelled' : 'Preparation failed', error: cancelled ? 'Export preparation cancelled; source sessions and files were not changed.' : safeError(error) });
+        }).finally(() => controllers.delete(job.id));
         return respond(response, 202, job);
       }
       if (url.pathname === '/cancel' && request.method === 'POST') {
-        const input = await body(request);
-        if (controllers.has(input.id)) controllers.get(input.id)!.abort(); else exporter.cancel(input.id);
-        return respond(response, 200, { cancelled: true });
+        const input = await body(request), preparation = jobs.get(input.id);
+        if (preparation?.state === 'running') {
+          // Make the cancellation observable before aborting. A slow or
+          // unresponsive capture must not keep the job looking active forever.
+          Object.assign(preparation, { state: 'failed', progress: 'Preparation cancelled', error: 'Export preparation cancelled; source sessions and files were not changed.' });
+        }
+        const controller = controllers.get(input.id);
+        controller?.abort();
+        const exportCancelled = exporter.cancel(input.id);
+        // Cancellation is idempotent. A late click after a job finished must
+        // still stop the panel instead of turning into a red cancellation error.
+        return respond(response, 200, { cancelled: true, preparation: Boolean(controller), export: exportCancelled });
       }
       if (url.pathname === '/job' && request.method === 'GET') {
         const id = url.searchParams.get('id') ?? '';

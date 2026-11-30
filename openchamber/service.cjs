@@ -161,9 +161,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// node_modules/buffer-crc32/dist/index.cjs
+// ../../node_modules/buffer-crc32/dist/index.cjs
 var require_dist = __commonJS({
-  "node_modules/buffer-crc32/dist/index.cjs"(exports2, module2) {
+  "../../node_modules/buffer-crc32/dist/index.cjs"(exports2, module2) {
     "use strict";
     function getDefaultExportFromCjs(x) {
       return x && x.__esModule && Object.prototype.hasOwnProperty.call(x, "default") ? x["default"] : x;
@@ -469,9 +469,9 @@ var require_dist = __commonJS({
   }
 });
 
-// node_modules/yazl/index.js
+// ../../node_modules/yazl/index.js
 var require_yazl = __commonJS({
-  "node_modules/yazl/index.js"(exports2) {
+  "../../node_modules/yazl/index.js"(exports2) {
     var fs = require("fs");
     var Transform3 = require("stream").Transform;
     var PassThrough = require("stream").PassThrough;
@@ -1177,9 +1177,9 @@ var init_private_channel = __esm({
   }
 });
 
-// node_modules/pend/index.js
+// ../../node_modules/pend/index.js
 var require_pend = __commonJS({
-  "node_modules/pend/index.js"(exports2, module2) {
+  "../../node_modules/pend/index.js"(exports2, module2) {
     module2.exports = Pend;
     function Pend() {
       this.pending = 0;
@@ -1232,9 +1232,9 @@ var require_pend = __commonJS({
   }
 });
 
-// node_modules/yauzl/fd-slicer.js
+// ../../node_modules/yauzl/fd-slicer.js
 var require_fd_slicer = __commonJS({
-  "node_modules/yauzl/fd-slicer.js"(exports2) {
+  "../../node_modules/yauzl/fd-slicer.js"(exports2) {
     var fs = require("fs");
     var util = require("util");
     var stream = require("stream");
@@ -1389,9 +1389,9 @@ var require_fd_slicer = __commonJS({
   }
 });
 
-// node_modules/yauzl/crc32.js
+// ../../node_modules/yauzl/crc32.js
 var require_crc32 = __commonJS({
-  "node_modules/yauzl/crc32.js"(exports2, module2) {
+  "../../node_modules/yauzl/crc32.js"(exports2, module2) {
     var CRC_TABLE = new Int32Array([
       0,
       1996959894,
@@ -1661,9 +1661,9 @@ var require_crc32 = __commonJS({
   }
 });
 
-// node_modules/yauzl/index.js
+// ../../node_modules/yauzl/index.js
 var require_yauzl = __commonJS({
-  "node_modules/yauzl/index.js"(exports2) {
+  "../../node_modules/yauzl/index.js"(exports2) {
     var fs = require("fs");
     var zlib = require("zlib");
     var fd_slicer = require_fd_slicer();
@@ -2701,10 +2701,10 @@ var import_node_events = require("node:events");
 var import_node_stream3 = require("node:stream");
 var import_promises3 = require("node:stream/promises");
 
-// node_modules/stream-chain/src/index.js
+// ../../node_modules/stream-chain/src/index.js
 var import_node_stream2 = require("node:stream");
 
-// node_modules/stream-chain/src/defs.js
+// ../../node_modules/stream-chain/src/defs.js
 var defs_exports = {};
 __export(defs_exports, {
   Stop: () => Stop,
@@ -2824,7 +2824,7 @@ var isWritableNodeStream = (obj) => obj && typeof obj.write === "function" && ty
 var isDuplexNodeStream = (obj) => obj && typeof obj.pipe === "function" && obj._readableState && typeof obj.on === "function" && typeof obj.write === "function";
 var final = finalValue;
 
-// node_modules/stream-chain/src/exec.js
+// ../../node_modules/stream-chain/src/exec.js
 var cancelSymbol = /* @__PURE__ */ Symbol.for("object-stream.cancel");
 var dropNullSymbol = /* @__PURE__ */ Symbol.for("object-stream.dropNull");
 var stopAtSymbol = /* @__PURE__ */ Symbol.for("object-stream.stopAt");
@@ -3101,11 +3101,11 @@ var genBridge = (fns, once3) => {
   return setFunctionList(g, fns);
 };
 
-// node_modules/stream-chain/src/gen.js
+// ../../node_modules/stream-chain/src/gen.js
 var gen = (...fns) => genBridge(fns, false);
 var gen_default = gen;
 
-// node_modules/stream-chain/src/asStream.js
+// ../../node_modules/stream-chain/src/asStream.js
 var import_node_stream = require("node:stream");
 var CANCEL = /* @__PURE__ */ Symbol.for("object-stream.asStreamCancel");
 var asStream = (fn, options2) => {
@@ -3330,7 +3330,7 @@ var asStream = (fn, options2) => {
 };
 var asStream_default = asStream;
 
-// node_modules/stream-chain/src/asWebStream.js
+// ../../node_modules/stream-chain/src/asWebStream.js
 var CANCEL2 = /* @__PURE__ */ Symbol.for("object-stream.asWebStreamCancel");
 var asWebStream = (fn, options2) => {
   if (isDuplexWebStream(fn) || isReadableWebStream(fn) || isWritableWebStream(fn)) {
@@ -3559,7 +3559,7 @@ var asWebStream = (fn, options2) => {
 };
 var asWebStream_default = asWebStream;
 
-// node_modules/stream-chain/src/dataSource.js
+// ../../node_modules/stream-chain/src/dataSource.js
 var dataSource = (fn) => {
   if (typeof fn == "function") return fn;
   if (fn) {
@@ -3570,7 +3570,7 @@ var dataSource = (fn) => {
 };
 var dataSource_default = dataSource;
 
-// node_modules/stream-chain/src/index.js
+// ../../node_modules/stream-chain/src/index.js
 var {
   isReadableWebStream: isReadableWebStream2,
   isWritableWebStream: isWritableWebStream2,
@@ -3743,7 +3743,7 @@ chain.asStream = asStream_default;
 chain.asWebStream = asWebStream_default;
 chain.dataSource = dataSource_default;
 
-// node_modules/stream-chain/src/fun.js
+// ../../node_modules/stream-chain/src/fun.js
 var asArray = (...fns) => {
   fns = fns.filter((fn) => fn).flat(Infinity).map((fn) => isFunctionList(fn) ? getFunctionList(fn) : fn).flat(Infinity);
   if (!fns.length) {
@@ -3793,7 +3793,7 @@ var fun = (...fns) => {
 };
 var fun_default = fun;
 
-// node_modules/stream-chain/src/web/index.js
+// ../../node_modules/stream-chain/src/web/index.js
 var groupFunctions2 = (output, item, index, items) => {
   if (isDuplexWebStream(item)) {
     output.push(item);
@@ -3901,7 +3901,7 @@ chain2.fun = fun_default;
 chain2.asWebStream = asWebStream_default;
 chain2.dataSource = dataSource_default;
 
-// node_modules/stream-chain/src/core/index.js
+// ../../node_modules/stream-chain/src/core/index.js
 var chain3 = (fns, _options) => {
   const flat = (Array.isArray(fns) ? fns : []).flat(Infinity).filter(Boolean).map((fn) => isFunctionList(fn) ? getFunctionList(fn) : fn).flat(Infinity);
   const g = gen_default(...flat);
@@ -3951,7 +3951,7 @@ chain3.gen = gen_default;
 chain3.fun = fun_default;
 chain3.dataSource = dataSource_default;
 
-// node_modules/stream-chain/src/utils/fixUtf8Stream.js
+// ../../node_modules/stream-chain/src/utils/fixUtf8Stream.js
 var dropBOM = (s) => s.charCodeAt(0) === 65279 ? s.slice(1) : s;
 var makeTextDecoderImpl = (options2) => {
   const textDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
@@ -3996,7 +3996,7 @@ var readyPromise = isNode ? import("node:string_decoder").then(
 var fixUtf8Stream = (options2) => impl(options2);
 var fixUtf8Stream_default = fixUtf8Stream;
 
-// node_modules/stream-json/src/core/parser.js
+// ../../node_modules/stream-json/src/core/parser.js
 var patterns = {
   value1: /[\"\{\[\]\-\d]|true\b|false\b|null\b|\s{1,256}/y,
   string: /[^\x00-\x1f\"\\]{1,256}|\\[bfnrt\"\\\/]|\\u[\da-fA-F]{4}|\"/y,
@@ -4645,12 +4645,12 @@ var parser = (options2) => gen_default(fixUtf8Stream_default(options2), jsonPars
 parser.parser = parser;
 var parser_default = parser;
 
-// node_modules/stream-json/src/parser.js
+// ../../node_modules/stream-json/src/parser.js
 parser_default.asStream = (options2) => asStream_default(parser_default(options2), { writableObjectMode: true, readableObjectMode: true, ...options2 });
 parser_default.asWebStream = (options2) => asWebStream_default(parser_default(options2), { writableObjectMode: true, readableObjectMode: true, ...options2 });
 var parser_default2 = parser_default;
 
-// node_modules/stream-json/src/core/utils/path-matcher.js
+// ../../node_modules/stream-json/src/core/utils/path-matcher.js
 var DIVERGED = -1;
 var MATCHED = -2;
 var defaultFilter = () => true;
@@ -4721,7 +4721,7 @@ var PathMatcher = class {
 };
 var path_matcher_default = PathMatcher;
 
-// node_modules/stream-json/src/core/filters/filter-base.js
+// ../../node_modules/stream-json/src/core/filters/filter-base.js
 var checkableTokens = {
   startObject: 1,
   startArray: 1,
@@ -4992,7 +4992,7 @@ filterBase.filterBase = filterBase;
 filterBase.makeStackDiffer = makeStackDiffer;
 var filter_base_default = filterBase;
 
-// node_modules/stream-json/src/core/filters/pick.js
+// ../../node_modules/stream-json/src/core/filters/pick.js
 var pick = (
   /** @type {any} */
   filter_base_default()
@@ -5000,17 +5000,17 @@ var pick = (
 pick.pick = pick;
 var pick_default = pick;
 
-// node_modules/stream-json/src/core/utils/with-parser.js
+// ../../node_modules/stream-json/src/core/utils/with-parser.js
 var withParser = (fn, options2) => gen_default(parser_default(options2), fn(options2));
 withParser.withParser = withParser;
 var with_parser_default = withParser;
 
-// node_modules/stream-json/src/utils/with-parser.js
+// ../../node_modules/stream-json/src/utils/with-parser.js
 with_parser_default.asStream = (fn, options2) => asStream_default(with_parser_default(fn, options2), { ...options2, writableObjectMode: false, readableObjectMode: true });
 with_parser_default.asWebStream = (fn, options2) => asWebStream_default(with_parser_default(fn, options2), { ...options2, writableObjectMode: false, readableObjectMode: true });
 var with_parser_default2 = with_parser_default;
 
-// node_modules/stream-json/src/filters/pick.js
+// ../../node_modules/stream-json/src/filters/pick.js
 pick_default.asStream = (options2) => asStream_default(pick_default(options2), { writableObjectMode: true, readableObjectMode: true, ...options2 });
 pick_default.asWebStream = (options2) => asWebStream_default(pick_default(options2), { writableObjectMode: true, readableObjectMode: true, ...options2 });
 pick_default.withParser = (options2) => with_parser_default2(pick_default, { packKeys: true, ...options2 });
@@ -5024,7 +5024,7 @@ pick_default.withParserAsWebStream = (options2) => (
 );
 var pick_default2 = pick_default;
 
-// node_modules/stream-json/src/core/filters/ignore.js
+// ../../node_modules/stream-json/src/core/filters/ignore.js
 var ignore = (options2) => {
   const stackDiffer = makeStackDiffer();
   return filterBase({
@@ -5039,7 +5039,7 @@ var ignore = (options2) => {
 ignore.ignore = ignore;
 var ignore_default = ignore;
 
-// node_modules/stream-json/src/filters/ignore.js
+// ../../node_modules/stream-json/src/filters/ignore.js
 ignore_default.asStream = (options2) => asStream_default(ignore_default(options2), { writableObjectMode: true, readableObjectMode: true, ...options2 });
 ignore_default.asWebStream = (options2) => asWebStream_default(ignore_default(options2), { writableObjectMode: true, readableObjectMode: true, ...options2 });
 ignore_default.withParser = (options2) => with_parser_default2(ignore_default, { packKeys: true, ...options2 });
@@ -5053,7 +5053,7 @@ ignore_default.withParserAsWebStream = (options2) => (
 );
 var ignore_default2 = ignore_default;
 
-// node_modules/stream-json/src/core/stringer.js
+// ../../node_modules/stream-json/src/core/stringer.js
 var noCommaAfter = { startObject: 1, startArray: 1, endKey: 1, keyValue: 1 };
 var noSpaceAfter = { endObject: 1, endArray: 1, "": 1 };
 var noSpaceBefore = { startObject: 1, startArray: 1 };
@@ -5180,7 +5180,7 @@ var stringer = (options2) => {
 stringer.stringer = stringer;
 var stringer_default = stringer;
 
-// node_modules/stream-json/src/stringer.js
+// ../../node_modules/stream-json/src/stringer.js
 stringer_default.asStream = (options2) => asStream_default(stringer_default(options2), { writableObjectMode: true, readableObjectMode: true, ...options2 });
 stringer_default.asWebStream = (options2) => asWebStream_default(stringer_default(options2), { writableObjectMode: true, readableObjectMode: true, ...options2 });
 var stringer_default2 = stringer_default;
@@ -5501,6 +5501,27 @@ function localPath(value, directory) {
 }
 
 // src/opencode.ts
+var OPTIONAL_EVIDENCE_TIMEOUT_MS = 1e4;
+async function optionalWithin(label2, work, outer, timeoutMs = OPTIONAL_EVIDENCE_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const message = `${label2} did not finish within ${timeoutMs / 1e3} seconds; the archive keeps the evidence already captured.`;
+  let timer;
+  const deadline = new Promise((_resolve, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error(message));
+    }, timeoutMs);
+  });
+  const signal = outer ? AbortSignal.any([outer, controller.signal]) : controller.signal;
+  try {
+    return await Promise.race([work(signal), deadline]);
+  } catch (error) {
+    outer?.throwIfAborted();
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 var SessionSource = class _SessionSource {
   constructor(connection, signal) {
     this.connection = connection;
@@ -5509,7 +5530,8 @@ var SessionSource = class _SessionSource {
   connection;
   signal;
   async capture(target, options2 = {}) {
-    if (options2.signal !== this.signal) return new _SessionSource(this.connection, options2.signal).capture(target, options2);
+    const signal = options2.signal ?? this.signal;
+    if (signal !== this.signal) return new _SessionSource(this.connection, signal).capture(target, { ...options2, signal });
     if (!/^ses_[a-zA-Z0-9_-]{1,200}$/.test(target.sessionID) || !target.directory) throw new Error("A valid session and directory are required.");
     const store = await CaptureStore.create();
     const includeSubagents = options2.includeSubagents === true;
@@ -5574,29 +5596,36 @@ var SessionSource = class _SessionSource {
     for await (const record of store.records("core-sessions")) {
       this.signal?.throwIfAborted();
       for (const [suffix, field] of [["context", "contextPath"], ["instructions", "instructionsPath"]]) {
+        const label2 = suffix === "context" ? "Effective context" : "Session instructions";
         try {
           const endpoint = suffix === "context" ? `/api/session/${record.id}/context` : `/api/experimental/session/${record.id}/instructions/entries`;
-          const document = await this.document(endpoint, {}, store), path = (0, import_node_path4.join)(store.root, `${suffix}-${record.id}.json`);
+          const document = await this.optional(`${label2} for ${record.id}`, (signal2) => this.document(endpoint, {}, store, signal2));
+          const path = (0, import_node_path4.join)(store.root, `${suffix}-${record.id}.json`);
           await this.write(document.json(await this.bodyPath(document)), path);
           record[field] = path;
-        } catch {
+        } catch (error) {
           this.signal?.throwIfAborted();
-          if (options2.profile === "resume") throw new Error("Resume snapshots require the approved bundled OpenCode plugin to read effective context and instructions.");
-          await warn(`${suffix === "context" ? "Effective context" : "Session instructions"} unavailable for ${record.id}; portable context coverage is incomplete.`);
+          if (options2.profile === "resume") throw new Error(`Resume snapshots require the approved bundled OpenCode plugin to read effective context and instructions for ${record.id}. ${error instanceof Error ? error.message : "The read failed."}`);
+          await warn(`${label2} unavailable for ${record.id}; portable context coverage is incomplete${error instanceof Error ? ` (${error.message})` : ""}.`);
         }
       }
       if (options2.profile === "resume") {
         record.log = { available: false, error: "Historical logs are intentionally excluded from resume snapshots." };
+      } else if (record.active === true) {
+        record.log = { available: false, error: "The session was running; the optional durable log was skipped so the archive keeps its current state." };
+        await warn(`Durable log skipped for ${record.id}: the session was running.`);
       } else try {
-        const log = await this.log(record.id, store);
+        const log = await this.optional(`Durable log for ${record.id}`, (signal2) => this.log(record.id, store, signal2));
         record.eventsPath = log.path;
         record.log = { available: true, watermark: log.watermark };
       } catch (error) {
+        this.signal?.throwIfAborted();
         record.log = { available: false, error: error instanceof Error ? error.message : "Log unavailable." };
         await warn(`Durable log unavailable for ${record.id}: ${record.log.error}`);
       }
       await store.append("sessions", record);
     }
+    this.signal?.throwIfAborted();
     snapshot.endedAt = (/* @__PURE__ */ new Date()).toISOString();
     return snapshot;
   }
@@ -5623,14 +5652,14 @@ var SessionSource = class _SessionSource {
       if (cursor && !await store.claim(`cursor-${namespace}`, cursor)) throw new Error(`Repeated cursor in ${path}.`);
     } while (cursor);
   }
-  async response(path, query = {}) {
+  async response(path, query = {}, signal = this.signal) {
     const base = new URL(this.connection.url);
     if (!["127.0.0.1", "[::1]", "localhost"].includes(base.hostname) || base.protocol !== "http:" || base.username || base.password) throw new Error("Only a verified local OpenChamber proxy is supported.");
     const url = new URL(path, base);
     for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 15e3);
     try {
-      const response = await fetch(url, { redirect: "error", signal: this.signal ? AbortSignal.any([controller.signal, this.signal]) : controller.signal, cache: "no-store", ...this.connection.token ? { headers: { Authorization: `Bearer ${this.connection.token}` } } : {} });
+      const response = await fetch(url, { redirect: "error", signal: signal ? AbortSignal.any([controller.signal, signal]) : controller.signal, cache: "no-store", ...this.connection.token ? { headers: { Authorization: `Bearer ${this.connection.token}` } } : {} });
       if (!response.ok) {
         await response.body?.cancel();
         throw new Error(`OpenCode GET ${path} returned ${response.status}.`);
@@ -5664,15 +5693,23 @@ var SessionSource = class _SessionSource {
       reader.releaseLock();
     }
   }
-  async document(path, query, store) {
-    const response = await this.response(path, query);
+  /**
+   * Bound optional evidence without downgrading a real user cancellation.
+   * A timeout becomes a warning in the caller; an abort of the capture signal
+   * is rethrown so Cancel never produces a successful preparation.
+   */
+  optional(label2, work) {
+    return optionalWithin(label2, work, this.signal);
+  }
+  async document(path, query, store, signal = this.signal) {
+    const response = await this.response(path, query, signal);
     return JsonDocument.capture(this.body(response), (0, import_node_path4.join)(store.root, `response-${(0, import_node_crypto4.randomUUID)()}.json`));
   }
   async write(source, path) {
     await (0, import_promises5.pipeline)(import_node_stream4.Readable.from(source, { objectMode: false }), (0, import_node_fs2.createWriteStream)(path, { flags: "wx", mode: 384 }));
   }
-  async log(id, store) {
-    const response = await this.response(`/api/experimental/session/${encodeURIComponent(id)}/log`, { follow: "false" });
+  async log(id, store, signal = this.signal) {
+    const response = await this.response(`/api/experimental/session/${encodeURIComponent(id)}/log`, { follow: "false" }, signal);
     const path = (0, import_node_path4.join)(store.root, `events-${(0, import_node_crypto4.randomUUID)()}.jsonl`);
     let synced = false, watermark;
     const frames = this.frames(this.body(response), store);
@@ -5914,7 +5951,7 @@ ID: ${label(session.id)}
 };
 
 // src/constants.ts
-var RELEASE_VERSION = "0.5.4";
+var RELEASE_VERSION = "0.5.6";
 
 // src/archive.ts
 var ArchiveWriter = class {
@@ -6428,11 +6465,16 @@ var Exporter = class {
       return new ArchiveWriter().write(item.capture, assets, frozen, directory);
     };
     void create().then((result) => {
+      if (controller.signal.aborted) return;
       Object.assign(job, result, { state: "ready", progress: "Archive saved" });
     }).catch((error) => {
+      if (controller.signal.aborted) {
+        Object.assign(job, { state: "failed", progress: "Export cancelled", error: "Export cancelled; source sessions and files were not changed." });
+        return;
+      }
       const code = typeof error?.code === "string" && /^[A-Z0-9_]+$/.test(error.code) ? ` (${error.code})` : "";
       const changedSelection = error instanceof Error && error.message === "A selected file changed after preparation. Review the files again.";
-      Object.assign(job, { state: "failed", progress: controller.signal.aborted ? "Export cancelled" : "Export failed", error: controller.signal.aborted ? "Export cancelled; source sessions and files were not changed." : changedSelection ? error.message : `Archive creation failed${code}. Check local permissions and disk space; incomplete staging files were retained.` });
+      Object.assign(job, { state: "failed", progress: "Export failed", error: changedSelection ? error.message : `Archive creation failed${code}. Check local permissions and disk space; incomplete staging files were retained.` });
     }).finally(() => this.controllers.delete(job.id));
     return { ...job };
   }
@@ -6444,10 +6486,13 @@ var Exporter = class {
   target(id) {
     return { ...this.preparation(id).preview.target };
   }
+  /** Mark first, then abort: the panel must see Cancel even if the writer unwinds slowly. */
   cancel(id) {
-    const controller = this.controllers.get(id);
-    if (!controller) throw new Error("This export job is not running.");
+    const job = this.jobs.get(id), controller = this.controllers.get(id);
+    if (!job || job.state !== "running" || !controller) return false;
+    Object.assign(job, { state: "failed", progress: "Export cancelled", error: "Export cancelled; source sessions and files were not changed." });
     controller.abort();
+    return true;
   }
   close() {
     for (const controller of this.controllers.values()) controller.abort();
@@ -7257,17 +7302,23 @@ function createService(token2, source, options2 = {}) {
         jobs.set(job.id, job);
         controllers.set(job.id, controller);
         void exporter.prepare(target, input.inspectFiles === true, { profile: input.profile, retainHistory: input.retainHistory, includeSubagents: input.includeSubagents === true, signal: controller.signal }).then((preview) => {
+          if (controller.signal.aborted) return;
           Object.assign(job, { state: "ready", progress: "Evidence prepared", prepared: preview });
         }).catch((error) => {
-          Object.assign(job, { state: "failed", progress: controller.signal.aborted ? "Preparation cancelled" : "Preparation failed", error: safeError(error) });
+          const cancelled = controller.signal.aborted;
+          Object.assign(job, { state: "failed", progress: cancelled ? "Preparation cancelled" : "Preparation failed", error: cancelled ? "Export preparation cancelled; source sessions and files were not changed." : safeError(error) });
         }).finally(() => controllers.delete(job.id));
         return respond(response, 202, job);
       }
       if (url.pathname === "/cancel" && request.method === "POST") {
-        const input = await body(request);
-        if (controllers.has(input.id)) controllers.get(input.id).abort();
-        else exporter.cancel(input.id);
-        return respond(response, 200, { cancelled: true });
+        const input = await body(request), preparation = jobs.get(input.id);
+        if (preparation?.state === "running") {
+          Object.assign(preparation, { state: "failed", progress: "Preparation cancelled", error: "Export preparation cancelled; source sessions and files were not changed." });
+        }
+        const controller = controllers.get(input.id);
+        controller?.abort();
+        const exportCancelled = exporter.cancel(input.id);
+        return respond(response, 200, { cancelled: true, preparation: Boolean(controller), export: exportCancelled });
       }
       if (url.pathname === "/job" && request.method === "GET") {
         const id = url.searchParams.get("id") ?? "";
